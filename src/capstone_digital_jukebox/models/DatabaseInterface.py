@@ -1,41 +1,34 @@
+# repositories.py
 from abc import ABC, abstractmethod
+from typing import Callable, Generic, Optional, TypeVar
+
+T = TypeVar("T")
 
 
-from capstone_digital_jukebox.models.Venue import Venue
-from capstone_digital_jukebox.models.Session import Session
-
-class DatabaseInterface(ABC):
+class Repository(ABC, Generic[T]):
     @abstractmethod
-    def get_venue(self, venue_id: str):
-        pass
-    def create_session(self, venue_id: str):
-        pass
-    def end_session(self, session_id: str):
-        pass
-    def create_venue(self, name: str):
-        pass
+    def get(self, entity_id: str) -> Optional[T]: ...
 
-class InMemoryDatabase(DatabaseInterface):
-    def __init__(self):
-        self.venues = {}
-        self.sessions = {}
+    @abstractmethod
+    def save(self, entity: T) -> None: ...
 
-    def get_venue(self, venue_id: str):
-        return self.venues.get(venue_id)
+    @abstractmethod
+    def delete(self, entity_id: str) -> None: ...
 
-    def create_session(self, venue_id: str):
-        session = Session(venue_id)
-        self.sessions[session.session_id] = session
-        return session
 
-    def end_session(self, session_id: str):
-        session = self.sessions.get(session_id)
-        if session:
-            return session.end_session()
-        else:
-            return {"message": "Session not found."}
+class InMemoryRepository(Repository[T]):
+    def __init__(self, id_of: Callable[[T], str]):
+        self._id_of = id_of
+        self._items: dict[str, T] = {}
 
-    def create_venue(self, name: str):
-        venue = Venue(name)
-        self.venues[venue.venue_id] = venue
-        return venue
+    def get(self, entity_id):
+        return self._items.get(entity_id)
+
+    def save(self, entity):
+        self._items[self._id_of(entity)] = entity
+
+    def delete(self, entity_id):
+        self._items.pop(entity_id, None)
+
+    def _where(self, pred: Callable[[T], bool]) -> list[T]:   # helper for subclasses
+        return [e for e in self._items.values() if pred(e)]
