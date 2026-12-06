@@ -24,6 +24,69 @@ function showSession() {
         startButton.disabled = false;
         endButton.disabled = true;
     }
+
+    loadQueue();
+}
+
+// GET /sessions/{session_id}/queue and put it in the Manage Queue table
+function loadQueue() {
+    var message = document.getElementById("manage-queue-message");
+    var table = document.getElementById("manage-queue-table");
+    var body = document.getElementById("manage-queue-body");
+
+    if (!currentSession || !currentSession.is_active) {
+        message.textContent = "Start a session to see the queue.";
+        table.style.display = "none";
+        return;
+    }
+
+    callApi("GET", "/sessions/" + currentSession.session_id + "/queue").then(function (result) {
+        if (!result.ok) {
+            message.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
+            table.style.display = "none";
+            return;
+        }
+
+        var items = result.data;
+        if (items.length === 0) {
+            message.textContent = "Nobody has requested anything yet.";
+            table.style.display = "none";
+            return;
+        }
+
+        message.textContent = items.length + " song(s) in the queue:";
+        body.innerHTML = "";
+
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i];
+            var row = document.createElement("tr");
+            row.setAttribute("data-item-id", item.item_id);
+
+            // im waitting on back end
+            // Requested By and Paid? dont come back from the queue endpoint yet
+            row.innerHTML =
+                "<td>" + (i + 1) + "</td>" +
+                "<td>" + escapeHtml(item.song.title) + "</td>" +
+                "<td>" + escapeHtml(item.song.artist) + "</td>" +
+                "<td><i>?</i></td>" +
+                "<td><i>?</i></td>" +
+                "<td>" +
+                "<button type=\"button\" class=\"small-button\" onclick=\"notReady('Moving songs')\">&uarr;</button> " +
+                "<button type=\"button\" class=\"small-button\" onclick=\"notReady('Moving songs')\">&darr;</button> " +
+                "<button type=\"button\" class=\"small-button button-red\" onclick=\"notReady('Removing songs')\">Remove</button>" +
+                "</td>";
+            body.appendChild(row);
+        }
+
+        table.style.display = "table";
+    });
+}
+
+// im waitting on back end
+// no reorder / remove endpoints yet so the buttons just say that
+function notReady(what) {
+    document.getElementById("manage-queue-action").textContent =
+        what + " is waiting for back end to be coded.";
 }
 
 function showError(message) {
@@ -78,3 +141,6 @@ function endSession() {
 
 document.getElementById("venue-id").textContent = VENUE_ID;
 loadSession();
+
+// check the queue again every 10 seconds so new requests show up
+setInterval(loadQueue, 10000);

@@ -39,14 +39,15 @@
             <!-- price -->
             <h3>Price</h3>
             <!-- im waitting on back end -->
-            <!-- VenueSettings.songPrice -->
+            <!-- venue_settings.song_price_cents (its in CENTS, divide by 100 to show dollars: 150 -> $1.50) -->
             <div class="waiting">waiting for back end to be coded</div>
 
             <!-- payment -->
             <h3>Payment</h3>
             <!-- im waitting on back end -->
-            <!-- Payment.charge(). we dont have a payment provider picked yet so there is no card form here.
-                 the real one should come from whatever payment service the back end uses -->
+            <!-- add_paid_request(queue_id, song_id, patron_id, amount_cents) makes the queue item (status
+                 'awaiting_payment') and the payment row, then record_payment_result() approves/declines it.
+                 no endpoint yet. we dont have a payment provider picked yet so there is no card form here -->
             <div class="waiting">waiting for back end to be coded</div>
 
             <button type="button">Pay &amp; Add to Queue</button>
@@ -59,7 +60,8 @@
             <h2>Payment Status</h2>
 
             <!-- im waitting on back end -->
-            <!-- Pending / Completed / Declined / Failed -->
+            <!-- payments.status can be: pending, completed, declined, failed,
+                 under_review, refunded, settled -->
             <div class="waiting">waiting for back end to be coded</div>
         </div>
 

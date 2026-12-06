@@ -31,50 +31,70 @@
             <h2>Now Playing</h2>
 
             <!-- im waitting on back end -->
-            <!-- current song (title, artist, time left). if the queue is empty the venue is in
-                 "Ambient" mode so show that instead -->
+            <!-- now_playing(queue_id) in queries/queue.py, no endpoint yet.
+                 fields: title, artist, duration_seconds, album_art_url.
+                 if nothing is playing, sessions.status is 'ambient' so show the ambient playlist message instead
+                 ('playing_request' = a patron's song is on) -->
             <div class="waiting">waiting for back end to be coded</div>
+
+            <p>
+                <span id="now-playing-title">Song Title</span> &mdash;
+                <span id="now-playing-artist">Artist Name</span>
+            </p>
         </div>
 
         <!-- up next -->
         <div class="box">
             <h2>Up Next</h2>
 
-            <!-- im waitting on back end -->
-            <!-- Queue / QueueItem list. rows below are just an example of the layout -->
-            <div class="waiting">waiting for back end to be coded</div>
+            <!-- filled in by js/queue.js using GET /sessions/{session_id}/queue (oldest request first) -->
+            <p id="queue-message">Loading...</p>
 
-            <table>
-                <tr>
-                    <th>#</th>
-                    <th>Title</th>
-                    <th>Artist</th>
-                    <th>Length</th>
-                    <th>Requested By</th>
-                </tr>
-                <tr>
-                    <td>1</td>
-                    <td>Song Title</td>
-                    <td>Artist Name</td>
-                    <td>3:01</td>
-                    <td>Guest</td>
-                </tr>
-                <tr>
-                    <td>2</td>
-                    <td>Song Title</td>
-                    <td>Artist Name</td>
-                    <td>4:12</td>
-                    <td>Guest</td>
-                </tr>
+            <table id="queue-table" style="display: none;">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Title</th>
+                        <th>Artist</th>
+                        <th>Length</th>
+                        <th>Requested By</th>
+                    </tr>
+                </thead>
+                <tbody id="queue-body">
+                </tbody>
             </table>
+
+            <!-- im waitting on back end -->
+            <!-- "Requested By" can only say "You" or "Someone else" because queue items dont have a patron yet
+                 (queue_items.patron_id in the db). also the server cant tell the page when the queue
+                 changes, so the page just re-checks every 10 seconds -->
+            <div class="waiting">waiting for back end to be coded</div>
         </div>
 
         <!-- my requests -->
         <div class="box">
             <h2>My Requests</h2>
 
+            <!-- filled in by js/queue.js. the list of what I requested is saved in the browser (see api.js) -->
+            <p id="my-requests-message">You haven't requested anything yet.</p>
+
+            <table id="my-requests-table" style="display: none;">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Artist</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="my-requests-body">
+                </tbody>
+            </table>
+
             <!-- im waitting on back end -->
-            <!-- songs this patron asked for and their status (Queued, Playing, Played, Skipped, Removed, Rejected) -->
+            <!-- the queue endpoint only gives back songs that are still "queued", so once a song plays / gets
+                 skipped / removed we cant tell which one happened. list_patron_requests(patron_id) in
+                 queries/queue.py would fix this but has no endpoint yet.
+                 statuses can be: requested, awaiting_payment, queued, playing, played, skipped, removed, rejected -->
             <div class="waiting">waiting for back end to be coded</div>
 
             <a class="button" href="search.html">Request Another Song</a>
@@ -86,5 +106,7 @@
         Digital Jukebox - Capstone Project
     </div>
 
+    <script src="js/api.js"></script>
+    <script src="js/queue.js"></script>
 </body>
 </html>

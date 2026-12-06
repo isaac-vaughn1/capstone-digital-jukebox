@@ -34,7 +34,8 @@
             <p id="connected-info">Loading...</p>
 
             <!-- im waitting on back end -->
-            <!-- the venue name (theres no GET /venues/{id} endpoint yet so we can only show the id) -->
+            <!-- the venue name (venues.name). get_venue(venue_id) exists in queries/venues.py
+                 but theres no GET /venues/{id} endpoint yet so we can only show the id -->
             <div class="waiting">waiting for back end to be coded</div>
         </div>
 
@@ -79,9 +80,14 @@
 
             <p id="request-message">You haven't requested anything yet.</p>
 
+            <!-- request goes through POST /sessions/{session_id}/queue (js/search.js) -->
+
             <!-- im waitting on back end -->
-            <!-- show if the request was Queued, Rejected (banned / not allowed genre / explicit / cooldown)
-                 or AwaitingPayment -->
+            <!-- right now every request comes back "queued". once the back end checks the rules it can
+                 also come back rejected or awaiting_payment (queue_items.status).
+                 back end has request_facts() in queries/requests.py that checks banned / genre / explicit /
+                 queue_limit / repeat cooldown, but the queue endpoint doesnt use it yet -->
+            <!-- also heads up: the songs table calls it duration_seconds but GET /songs sends "duration" -->
             <div class="waiting">waiting for back end to be coded</div>
         </div>
 

@@ -61,10 +61,10 @@ function runSearch(query) {
                 "<td>" + escapeHtml(song.artist) + "</td>" +
                 "<td>" + escapeHtml(song.genre) + "</td>" +
                 "<td>" + formatDuration(song.duration) + "</td>" +
-                "<td><button type=\"button\" class=\"small-button\" data-title=\"" + escapeHtml(song.title) + "\">Request</button></td>";
+                "<td><button type=\"button\" class=\"small-button\" data-song-id=\"" + escapeHtml(song.song_id) + "\">Request</button></td>";
 
             row.querySelector("button").onclick = function () {
-                requestSong(this.getAttribute("data-title"));
+                requestSong(this.getAttribute("data-song-id"), this);
             };
 
             body.appendChild(row);
@@ -74,13 +74,32 @@ function runSearch(query) {
     });
 }
 
+// POST /sessions/{session_id}/queue with { "song_id": "..." }
 // im waitting on back end
-// there is no endpoint to add a song to the queue yet (Patron.requestSong -> validate -> Queue.addSong,
-// or go to payment.html if the venue is in paid mode)
-function requestSong(title) {
-    document.getElementById("request-message").innerHTML =
-        "You picked <b>" + escapeHtml(title) + "</b>, but requesting songs is " +
-        "<i>waiting for back end to be coded</i>.";
+// right now the back end puts every song straight in the queue. it doesnt check bans / genres /
+// explicit / queue limit / cooldown yet, and theres no paid mode (should go to payment.html)
+function requestSong(songId, button) {
+    var message = document.getElementById("request-message");
+
+    if (!sessionId) {
+        message.innerHTML = "<span class=\"error-text\">You need to join a session first.</span> <a href=\"join.html\">Join one here</a>.";
+        return;
+    }
+
+    button.disabled = true;
+    message.textContent = "Sending your request...";
+
+    callApi("POST", "/sessions/" + encodeURIComponent(sessionId) + "/queue", { song_id: songId }).then(function (result) {
+        button.disabled = false;
+
+        if (result.ok) {
+            saveMyRequest(result.data);
+            message.innerHTML = "<span class=\"good-text\"><b>" + escapeHtml(result.data.song.title) +
+                "</b> was added to the queue!</span> <a href=\"queue.html\">See the queue</a>";
+        } else {
+            message.innerHTML = "<span class=\"error-text\">Couldn't request that song: " + escapeHtml(errorText(result)) + "</span>";
+        }
+    });
 }
 
 // ---------- run when the page loads ----------

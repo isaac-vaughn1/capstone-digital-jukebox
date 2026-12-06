@@ -31,7 +31,9 @@
             <h2>Venue Dashboard</h2>
 
             <!-- im waitting on back end -->
-            <!-- venue name and verification status (Pending Verification / Verified / Rejected) -->
+            <!-- get_venue(venue_id) in queries/venues.py, no endpoint yet. shows venues.name and venues.status.
+                 venues.status can be: pending_verification, rejected, idle, hosting
+                 (only idle/hosting venues can start a session) -->
             <div class="waiting">waiting for back end to be coded</div>
         </div>
 
@@ -65,7 +67,7 @@
 
                 <!-- im waitting on back end -->
                 <!-- the actual QR picture, and an endpoint that lets patrons join with the qr_code
-                     instead of the venue id -->
+                     instead of the venue id (get_session_by_qr(qr_code) exists in queries/sessions.py) -->
                 <div class="waiting">waiting for back end to be coded</div>
             </div>
 
@@ -76,11 +78,11 @@
             <h2>Now Playing</h2>
 
             <!-- im waitting on back end -->
-            <!-- current song -->
+            <!-- now_playing(queue_id) in queries/queue.py: title, artist, duration_seconds -->
             <div class="waiting">waiting for back end to be coded</div>
 
             <!-- im waitting on back end -->
-            <!-- Queue.skip() -->
+            <!-- advance_queue(queue_id, end_status="skipped") in queries/queue.py, no endpoint yet -->
             <button type="button">Skip Song</button>
         </div>
 
@@ -88,44 +90,33 @@
         <div class="box">
             <h2>Manage Queue</h2>
 
-            <!-- im waitting on back end -->
-            <!-- Queue items with reorder(item, newPos) and remove(item). rows are just an example -->
-            <div class="waiting">waiting for back end to be coded</div>
+            <!-- rows are filled in by js/venue.js using GET /sessions/{session_id}/queue.
+                 each row gets data-item-id (the queue item_id) so the buttons know which song -->
+            <p id="manage-queue-message">Start a session to see the queue.</p>
 
-            <table>
-                <tr>
-                    <th>#</th>
-                    <th>Title</th>
-                    <th>Artist</th>
-                    <th>Requested By</th>
-                    <th>Paid?</th>
-                    <th>Actions</th>
-                </tr>
-                <tr>
-                    <td>1</td>
-                    <td>Song Title</td>
-                    <td>Artist Name</td>
-                    <td>Guest</td>
-                    <td>No</td>
-                    <td>
-                        <button type="button" class="small-button">&uarr;</button>
-                        <button type="button" class="small-button">&darr;</button>
-                        <button type="button" class="small-button button-red">Remove</button>
-                    </td>
-                </tr>
-                <tr>
-                    <td>2</td>
-                    <td>Song Title</td>
-                    <td>Artist Name</td>
-                    <td>Guest</td>
-                    <td>Yes</td>
-                    <td>
-                        <button type="button" class="small-button">&uarr;</button>
-                        <button type="button" class="small-button">&darr;</button>
-                        <button type="button" class="small-button button-red">Remove</button>
-                    </td>
-                </tr>
+            <table id="manage-queue-table" style="display: none;">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Title</th>
+                        <th>Artist</th>
+                        <th>Requested By</th>
+                        <th>Paid?</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="manage-queue-body">
+                </tbody>
             </table>
+
+            <p id="manage-queue-action" class="note"></p>
+
+            <!-- im waitting on back end -->
+            <!-- the up/down arrows need a reorder endpoint (reorder_item(queue_item_id, new_position) in queries/queue.py)
+                 and Remove needs a remove endpoint (remove_item(queue_item_id)). neither has an endpoint yet.
+                 "Requested By" needs a patron on each queue item, and "Paid?" needs payments
+                 (get_payment_for_item(queue_item_id)) -->
+            <div class="waiting">waiting for back end to be coded</div>
 
             <p class="note">Removing a paid song will refund the patron.</p>
         </div>
@@ -137,17 +128,21 @@
                 <h2>Connected Patrons</h2>
 
                 <!-- im waitting on back end -->
-                <!-- list of Patrons in the session with a Block button (Venue.blockPatron(patron)) -->
+                <!-- list_connected_patrons(session_id) in queries/patrons.py, no endpoint yet.
+                     fields: patron_id, status ('guest' or 'logged_in'), connected_at.
+                     Block button uses the reason + length from the Blocked Patrons box -->
                 <div class="waiting">waiting for back end to be coded</div>
 
-                <table>
+                <table id="patrons-table">
                     <tr>
-                        <th>Patron</th>
-                        <th>Connected At</th>
+                        <th>Patron</th>       <!-- patron_id -->
+                        <th>Status</th>       <!-- status -->
+                        <th>Connected At</th> <!-- connected_at -->
                         <th></th>
                     </tr>
-                    <tr>
-                        <td>Guest</td>
+                    <tr data-patron-id="1">
+                        <td>Guest #1</td>
+                        <td>guest</td>
                         <td>--:--</td>
                         <td><button type="button" class="small-button button-red">Block</button></td>
                     </tr>
@@ -159,18 +154,21 @@
                 <h2>Blocked Patrons</h2>
 
                 <!-- im waitting on back end -->
-                <!-- Ban list (reason + when it expires) -->
+                <!-- list_active_bans(venue_id) in queries/moderation.py: ban_id, reason, expires_at
+                     (expires_at empty = blocked forever). Unblock uses lift_ban(ban_id). no endpoints yet -->
                 <div class="waiting">waiting for back end to be coded</div>
 
+                <!-- bans.reason (default is "Blocked by staff") -->
                 <label for="ban-reason">Reason for block</label>
-                <input type="text" id="ban-reason" placeholder="ex: spamming requests">
+                <input type="text" id="ban-reason" name="reason" placeholder="Blocked by staff">
 
+                <!-- values are minutes for block_patron_for_minutes(). empty = forever, use block_patron() -->
                 <label for="ban-length">Block for</label>
-                <select id="ban-length">
-                    <option>1 hour</option>
-                    <option>Rest of the night</option>
-                    <option>1 week</option>
-                    <option>Forever</option>
+                <select id="ban-length" name="minutes">
+                    <option value="60">1 hour</option>
+                    <option value="360">6 hours (rest of the night)</option>
+                    <option value="10080">1 week</option>
+                    <option value="">Forever</option>
                 </select>
             </div>
 
@@ -182,14 +180,17 @@
             <p>Pair the speaker / computer that will actually play the music.</p>
 
             <!-- im waitting on back end -->
-            <!-- list of Devices and their status -->
+            <!-- get_venue_player(venue_id) in queries/devices.py, no endpoint yet.
+                 devices.status can be: unpaired, awaiting_code, paired, disconnected.
+                 the player is a browser tab running Spotify (devices.spotify_device_id) -->
             <div class="waiting">waiting for back end to be coded</div>
 
+            <!-- devices.pairing_code -->
             <label for="pair-code">Pairing Code</label>
-            <input type="text" id="pair-code" placeholder="code shown on the device">
+            <input type="text" id="pair-code" name="pairing_code" placeholder="code shown on the device">
 
             <!-- im waitting on back end -->
-            <!-- Device.pair(code) -->
+            <!-- no pairing function or endpoint yet (also needs Spotify connected, see spotify-api-branch) -->
             <button type="button">Pair Device</button>
         </div>
 

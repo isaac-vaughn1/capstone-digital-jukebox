@@ -25,6 +25,8 @@ function joinSession(event) {
             setTimeout(function () {
                 window.location.href = "search.html";
             }, 800);
+        } else if (result.status === 422) {
+            message.innerHTML = "<span class=\"error-text\">The Venue ID has to be a number.</span>";
         } else if (result.status === 404) {
             message.innerHTML = "<span class=\"error-text\">That venue doesn't have a session running right now.</span>";
         } else {

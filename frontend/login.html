@@ -33,7 +33,10 @@
                 <h2>Login</h2>
 
                 <!-- im waitting on back end -->
-                <!-- User.login(username, password) has no endpoint yet, so the form doesnt go anywhere -->
+                <!-- no login endpoint yet, so the form doesnt go anywhere.
+                     back end has get_user_by_username() in queries/accounts.py and checks
+                     the password against users.password_hash -->
+                <!-- demo logins from seed.sql (password is "password"): demo_owner, demo_fan, demo_admin -->
                 <div class="waiting">waiting for back end to be coded</div>
 
                 <form action="#" method="post">
@@ -54,7 +57,10 @@
                 <h2>Create an Account</h2>
 
                 <!-- im waitting on back end -->
-                <!-- no endpoint for making a user / venue account yet -->
+                <!-- no endpoint for making an account yet. back end has create_user() for patrons and
+                     create_owner_with_venue() for owners (makes the user + their venue together).
+                     input names match the users table (username, email, role). the password gets
+                     hashed by the back end into password_hash -->
                 <div class="waiting">waiting for back end to be coded</div>
 
                 <form action="#" method="post">
@@ -67,12 +73,16 @@
                     <label for="new-password">Password</label>
                     <input type="password" id="new-password" name="password">
 
+                    <!-- users.role can only be 'patron', 'owner' or 'admin' (admin isnt something you sign up as) -->
                     <label for="role">I am a...</label>
                     <select id="role" name="role">
                         <option value="patron">Patron</option>
-                        <option value="staff">Venue Staff</option>
                         <option value="owner">Venue Owner</option>
                     </select>
+
+                    <!-- venues.name, only needed when role is owner -->
+                    <label for="venue-name">Venue Name (owners only)</label>
+                    <input type="text" id="venue-name" name="venue_name" placeholder="ex: Demo Bar">
 
                     <button type="submit">Sign Up</button>
                 </form>
