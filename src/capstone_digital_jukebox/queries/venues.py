@@ -89,7 +89,7 @@ def rename_venue(db, venue_id: int, name: str) -> None:
 
 def delete_venue(db, venue_id: int) -> None:
     """
-    Remove a venue and everything that belongs to it (BR-02)
+    Remove a venue and everything that belongs to it
 
     Args:
         db (sqlite connection): The open db connection

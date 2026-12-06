@@ -1,18 +1,29 @@
 """Transaction helper"""
 
-import sqlite3
 from contextlib import contextmanager
 
 
 @contextmanager
-def transaction(conn: sqlite3.Connection):
-    if conn.in_transaction:
-        yield conn
+def transaction(db):
+    """
+    Run everything inside the with block as one unit
+    If already inside a transaction, it just joins that one
+
+    Args:
+        db (sqlite connection): The open db connection
+    """
+
+    if db.in_transaction:
+        yield db
+
         return
-    conn.execute("BEGIN IMMEDIATE")
+
+    db.execute("begin immediate")
+
     try:
-        yield conn
+        yield db
     except BaseException:
-        conn.execute("ROLLBACK")
+        db.execute("rollback")
         raise
-    conn.execute("COMMIT")
+
+    db.execute("commit")

@@ -1,4 +1,4 @@
-"""People connected to a session, guests or logged in (FR-04, BR-03)."""
+"""People connected to a session, guests or logged in"""
 
 import sqlite3
 from ._transaction import transaction
