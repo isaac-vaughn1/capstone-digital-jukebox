@@ -10,7 +10,7 @@ uv run fastapi dev src/capstone_digital_jukebox/main.py
 
 Interactive docs are then available at `http://127.0.0.1:8000/docs`.
 
-None of these requests takes a request body.
+Only requests that say they take a JSON body do so. Send it with the header `Content-Type: application/json`.
 
 ## Endpoints
 
@@ -21,6 +21,8 @@ None of these requests takes a request body.
 | `POST /sessions/{session_id}/end` | End a session |
 | `GET /songs?q={text}` | Search for songs |
 | `GET /songs/{song_id}` | Get one song |
+| `POST /sessions/{session_id}/queue` | Add a song to a session's queue |
+| `GET /sessions/{session_id}/queue` | View a session's queue |
 | `GET /health` | Health check |
 
 ## Errors
@@ -31,7 +33,7 @@ None of these requests takes a request body.
 { "detail": "Session not found" }
 ```
 
-A 422 (a required parameter is missing) has a list in `detail`:
+A 422 (a required parameter or body field is missing) has a list in `detail`. `loc` says which one, for example `["query", "q"]` for the search text or `["body", "song_id"]` for a queue request:
 
 ```json
 {
@@ -144,6 +146,70 @@ Songs are currently fake, until Spotify is connected. There are five, with IDs `
 - The even-numbered songs are explicit.
 
 Don't rely on this ID format, since real IDs will look different.
+
+## Queue
+
+Each session has its own queue. The same song can be in a queue more than once, and every request creates a separate queue item with its own `item_id`.
+
+### Queue item object
+
+```json
+{
+  "item_id": "30433b9b-405c-473f-bf18-465811b4fa5d",
+  "session_id": "445d023c-2fd6-458b-b1b9-e88c8cee798c",
+  "song": {
+    "song_id": "fake-1",
+    "title": "Fake Song 1",
+    "artist": "Fake Artist 1",
+    "genre": "Fake Genre",
+    "duration": 181.0,
+    "is_explicit": false
+  },
+  "status": "queued",
+  "added_at": "2026-12-06T21:51:57.919844Z"
+}
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `item_id` | string | Identifies this entry, not the song |
+| `session_id` | string | The session the item belongs to |
+| `song` | object | A song object, as described under Songs |
+| `status` | string | `queued` for everything the API returns today |
+| `added_at` | string | UTC timestamp. Items are listed oldest first |
+
+### Add a song to the queue
+
+`POST /sessions/{session_id}/queue`
+
+Request body:
+
+```json
+{ "song_id": "fake-1" }
+```
+
+Use a `song_id` from `GET /songs?q=...`.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | Song added to the end of the queue | Queue item object |
+| 404 | No session has this ID | `{ "detail": "Session not found" }` |
+| 404 | No song has this ID | `{ "detail": "Song not found" }` |
+| 409 | The session has ended | `{ "detail": "Session has already ended" }` |
+| 422 | The body is missing or has no `song_id` | Validation error, as shown under Errors |
+
+### View a session's queue
+
+`GET /sessions/{session_id}/queue`
+
+Returns only items with status `queued`, oldest first.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Queue returned | List of queue item objects, empty (`[]`) if nothing is queued |
+| 404 | No session has this ID | `{ "detail": "Session not found" }` |
+
+The queue of an ended session can still be viewed. Songs cannot be added to it.
 
 ## Health check
 

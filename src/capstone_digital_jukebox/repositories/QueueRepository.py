@@ -14,5 +14,5 @@ class InMemoryQueueRepository(QueueRepository, InMemoryRepository[QueueItem]):
 
     def list_by_session(self, session_id: str) -> list[QueueItem]:
         search = self._where(lambda queue_item: queue_item.session_id == session_id)
-        sorted_search = sorted(search, key=lambda queue_item: queue_item.timestamp)
+        sorted_search = sorted(search, key=lambda queue_item: queue_item.added_at)
         return sorted_search

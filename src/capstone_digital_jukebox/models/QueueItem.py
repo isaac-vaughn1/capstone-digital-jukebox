@@ -21,4 +21,4 @@ class QueueItem:
         self.song = song
         self.session_id = session_id
         self.status = status
-        self.timestamp = datetime.now(timezone.utc)  # Store the timestamp in UTC
+        self.added_at = datetime.now(timezone.utc)  # Store the timestamp in UTC
