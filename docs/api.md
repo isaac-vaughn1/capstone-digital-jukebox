@@ -49,8 +49,8 @@ Every successful session request returns this shape:
 
 ```json
 {
-  "session_id": "1",
-  "venue_id": "1",
+  "session_id": 1,
+  "venue_id": 1,
   "qr_code": "k3J9xQ2mWv8bT1aZ",
   "is_active": true
 }
