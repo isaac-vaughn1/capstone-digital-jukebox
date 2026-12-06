@@ -17,7 +17,7 @@ def test_venue_with_no_active_session_returns_none():
    session = Session("venue-1", active=False)
    repo.save(session)
    found = repo.find_active_by_venue("venue-1")
-   assert found == None
+   assert found is None
 
 def test_ended_session_not_found():
     repo = InMemorySessionRepository()
@@ -27,7 +27,7 @@ def test_ended_session_not_found():
     repo.save(session)
     found = repo.find_active_by_venue("venue-1")
 
-    assert found == None
+    assert found is None
 
 def test_ignores_other_venues():
     repo = InMemorySessionRepository()
@@ -37,4 +37,4 @@ def test_ignores_other_venues():
     found = repo.find_active_by_venue("venue-2")
 
 
-    assert found == None
+    assert found is None
