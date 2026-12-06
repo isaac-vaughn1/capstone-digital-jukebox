@@ -32,3 +32,9 @@ class SessionService:
         self.repo.save(session)
 
         return session
+
+    def get_active_session(self, venue_id):
+        session = self.repo.find_active_by_venue(venue_id)
+        if not session:
+            raise SessionNotFoundError(f"No active session found for venue {venue_id}.")
+        return session

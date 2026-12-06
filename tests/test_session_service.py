@@ -69,3 +69,19 @@ def test_end_session_raises_error_if_session_already_ended():
 
     with pytest.raises(SessionAlreadyEndedError):
         service.end_session(session.session_id)
+
+def test_get_active_session_returns_active_session():
+    repo = InMemorySessionRepository()
+    service = SessionService(repo)
+    session = service.start_session("venue-1")
+
+    active_session = service.get_active_session("venue-1")
+
+    assert active_session == session
+
+def test_get_active_session_raises_error_if_no_active_session():
+    repo = InMemorySessionRepository()
+    service = SessionService(repo)
+
+    with pytest.raises(SessionNotFoundError):
+        service.get_active_session("venue-1")

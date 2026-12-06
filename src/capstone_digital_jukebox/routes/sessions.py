@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from capstone_digital_jukebox.dependencies import get_session_service
 from capstone_digital_jukebox.services.SessionService import SessionService, SessionAlreadyExistsError, SessionNotFoundError, SessionAlreadyEndedError
+from capstone_digital_jukebox.schemas.SessionSchema import SessionResponse
 
 session_router = APIRouter()
 
-@session_router.post("/venues/{venue_id}/session", status_code=201)
+@session_router.post("/venues/{venue_id}/session", status_code=201, response_model=SessionResponse)
 async def create_session(venue_id: str, session_service: SessionService = Depends(get_session_service)):
     try:
         session = session_service.start_session(venue_id)
@@ -12,7 +13,7 @@ async def create_session(venue_id: str, session_service: SessionService = Depend
     except SessionAlreadyExistsError:
         raise HTTPException(status_code=409, detail="Session already exists for this venue")
 
-@session_router.post("/sessions/{session_id}/end", status_code=200)
+@session_router.post("/sessions/{session_id}/end", status_code=200, response_model=SessionResponse)
 async def end_session(session_id: str, session_service: SessionService = Depends(get_session_service)):
     try:
         session = session_service.end_session(session_id)
@@ -21,3 +22,11 @@ async def end_session(session_id: str, session_service: SessionService = Depends
         raise HTTPException(status_code=404, detail="Session not found")
     except SessionAlreadyEndedError:
         raise HTTPException(status_code=409, detail="Session has already ended")
+
+@session_router.get("/venues/{venue_id}/session", status_code=200, response_model=SessionResponse)
+async def get_active_session(venue_id: str, session_service: SessionService = Depends(get_session_service)):
+    try:
+        session = session_service.get_active_session(venue_id)
+        return session
+    except SessionNotFoundError:
+        raise HTTPException(status_code=404, detail="Session not found")
