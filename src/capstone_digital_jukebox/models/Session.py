@@ -1,4 +1,12 @@
 from uuid import uuid4
+class SessionAlreadyExistsError(Exception):
+    pass
+class SessionNotFoundError(Exception):
+    pass
+class SessionAlreadyEndedError(Exception):
+    pass
+
+
 class Session:
     def __init__(self, venue_id: str, active: bool = False):
         self.venue_id = venue_id

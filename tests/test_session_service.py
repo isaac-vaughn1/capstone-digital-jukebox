@@ -1,5 +1,6 @@
-from capstone_digital_jukebox.services.SessionService import SessionService, SessionAlreadyExistsError, SessionNotFoundError, SessionAlreadyEndedError
+from capstone_digital_jukebox.services.SessionService import SessionService
 from capstone_digital_jukebox.repositories.SessionRepository import InMemorySessionRepository
+from capstone_digital_jukebox.models.Session import SessionAlreadyExistsError, SessionNotFoundError, SessionAlreadyEndedError
 import pytest
 
 def test_start_session_creates_new_session():

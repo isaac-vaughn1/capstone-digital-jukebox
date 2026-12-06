@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from capstone_digital_jukebox.dependencies import get_session_service
-from capstone_digital_jukebox.services.SessionService import SessionService, SessionAlreadyExistsError, SessionNotFoundError, SessionAlreadyEndedError
+from capstone_digital_jukebox.services.SessionService import SessionService
+from capstone_digital_jukebox.models.Session import SessionNotFoundError, SessionAlreadyExistsError, SessionAlreadyEndedError
 from capstone_digital_jukebox.schemas.SessionSchema import SessionResponse
 
 session_router = APIRouter()

@@ -1,4 +1,5 @@
-
+class SongNotFoundError(Exception):
+    pass
 
 class Song:
     def __init__(self, id:str, title:str, artist:str, genre:str, duration:float, is_explicit:bool=False):
