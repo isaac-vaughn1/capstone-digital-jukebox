@@ -21,3 +21,6 @@ htmlcov/
 .env
 .env.*
 !.env.example
+
+# Local SQLite database
+*.db
