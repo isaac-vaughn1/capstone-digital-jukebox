@@ -1,0 +1,211 @@
+/* Digital Jukebox - main stylesheet */
+/* by Evan Maurer */
+
+body {
+    margin: 0;
+    padding: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background-color: #f2f2f2;
+    color: #222;
+}
+
+/* ---------- header / nav bar ---------- */
+.header {
+    background-color: #2c3e50;
+    color: white;
+    padding: 15px 20px;
+}
+
+.header h1 {
+    margin: 0;
+    font-size: 26px;
+    display: inline-block;
+}
+
+.nav {
+    background-color: #34495e;
+    padding: 10px 20px;
+}
+
+.nav a {
+    color: white;
+    text-decoration: none;
+    margin-right: 15px;
+}
+
+.nav a:hover {
+    text-decoration: underline;
+}
+
+/* ---------- main page area ---------- */
+.container {
+    width: 85%;
+    max-width: 1000px;
+    margin: 20px auto;
+}
+
+.box {
+    background-color: white;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    padding: 15px 20px;
+    margin-bottom: 20px;
+}
+
+.box h2 {
+    margin-top: 0;
+    border-bottom: 2px solid #e67e22;
+    padding-bottom: 5px;
+}
+
+/* two boxes next to each other */
+.row {
+    display: flex;
+    gap: 20px;
+}
+
+.row .box {
+    flex: 1;
+}
+
+/* ---------- forms ---------- */
+label {
+    display: block;
+    margin-top: 10px;
+    font-weight: bold;
+}
+
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="number"],
+select {
+    width: 95%;
+    padding: 8px;
+    margin-top: 5px;
+    border: 1px solid #aaa;
+    border-radius: 3px;
+}
+
+.checkbox-label {
+    font-weight: normal;
+}
+
+button,
+.button {
+    background-color: #e67e22;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    margin-top: 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    font-size: 14px;
+}
+
+button:hover,
+.button:hover {
+    background-color: #d35400;
+}
+
+.button-red {
+    background-color: #c0392b;
+}
+
+.button-red:hover {
+    background-color: #962d22;
+}
+
+.button-gray {
+    background-color: #7f8c8d;
+}
+
+.small-button {
+    padding: 4px 8px;
+    font-size: 12px;
+    margin-top: 0;
+}
+
+/* ---------- tables (song lists / queue) ---------- */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+th, td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+}
+
+th {
+    background-color: #ecf0f1;
+}
+
+tr:nth-child(even) {
+    background-color: #fafafa;
+}
+
+/* ---------- home page choice cards ---------- */
+.choice {
+    text-align: center;
+}
+
+.choice p {
+    min-height: 40px;
+}
+
+/* ---------- now playing ---------- */
+.now-playing {
+    background-color: #fdf2e9;
+    border: 2px solid #e67e22;
+}
+
+.explicit-tag {
+    background-color: #555;
+    color: white;
+    font-size: 11px;
+    padding: 1px 4px;
+    border-radius: 2px;
+}
+
+/* ---------- placeholder for stuff the back end team hasnt done yet ---------- */
+.waiting {
+    background-color: #fff8c4;
+    border: 2px dashed #d4ac0d;
+    color: #7d6608;
+    padding: 12px;
+    margin: 10px 0;
+    text-align: center;
+    font-style: italic;
+}
+
+.error-text {
+    color: #c0392b;
+    font-weight: bold;
+}
+
+.good-text {
+    color: #27ae60;
+}
+
+button:disabled {
+    background-color: #bbb;
+    cursor: not-allowed;
+}
+
+.note {
+    color: #666;
+    font-size: 13px;
+}
+
+/* ---------- footer ---------- */
+.footer {
+    text-align: center;
+    color: #888;
+    font-size: 12px;
+    padding: 20px;
+}

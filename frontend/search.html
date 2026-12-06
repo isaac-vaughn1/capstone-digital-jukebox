@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Jukebox - Request a Song</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- header -->
+    <div class="header">
+        <h1>&#9835; Digital Jukebox</h1>
+    </div>
+
+    <!-- nav bar -->
+    <div class="nav">
+        <a href="index.html">Home</a>
+        <a href="join.html">Join a Session</a>
+        <a href="search.html">Request a Song</a>
+        <a href="queue.html">Queue</a>
+        <a href="venue.html">Venue Dashboard</a>
+        <a href="settings.html">Venue Settings</a>
+        <a href="login.html">Login</a>
+    </div>
+
+    <div class="container">
+
+        <!-- which venue you are connected to -->
+        <div class="box">
+            <h2>You're Connected To</h2>
+
+            <!-- filled in by js/search.js from what join.html saved -->
+            <p id="connected-info">Loading...</p>
+
+            <!-- im waitting on back end -->
+            <!-- the venue name (theres no GET /venues/{id} endpoint yet so we can only show the id) -->
+            <div class="waiting">waiting for back end to be coded</div>
+        </div>
+
+        <!-- search -->
+        <div class="box">
+            <h2>Search for a Song</h2>
+
+            <form action="search.html" method="get">
+                <label for="q">Song title or artist</label>
+                <input type="text" id="q" name="q" placeholder="search...">
+                <button type="submit">Search</button>
+            </form>
+        </div>
+
+        <!-- results -->
+        <div class="box">
+            <h2>Results</h2>
+
+            <!-- js/search.js fills this in using GET /songs?q= -->
+            <p id="results-message">Search for something above. (Right now the songs are fake, try "fake")</p>
+
+            <table id="results-table" style="display: none;">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Artist</th>
+                        <th>Genre</th>
+                        <th>Length</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="results-body">
+                </tbody>
+            </table>
+
+            <p class="note"><span class="explicit-tag">E</span> = explicit. Some venues don't allow explicit songs.</p>
+        </div>
+
+        <!-- message after requesting -->
+        <div class="box">
+            <h2>Request Status</h2>
+
+            <p id="request-message">You haven't requested anything yet.</p>
+
+            <!-- im waitting on back end -->
+            <!-- show if the request was Queued, Rejected (banned / not allowed genre / explicit / cooldown)
+                 or AwaitingPayment -->
+            <div class="waiting">waiting for back end to be coded</div>
+        </div>
+
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/search.js"></script>
+
+    <div class="footer">
+        Digital Jukebox - Capstone Project
+    </div>
+
+</body>
+</html>

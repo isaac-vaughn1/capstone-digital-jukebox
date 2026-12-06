@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Jukebox - Venue Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- header -->
+    <div class="header">
+        <h1>&#9835; Digital Jukebox</h1>
+    </div>
+
+    <!-- nav bar -->
+    <div class="nav">
+        <a href="index.html">Home</a>
+        <a href="join.html">Join a Session</a>
+        <a href="search.html">Request a Song</a>
+        <a href="queue.html">Queue</a>
+        <a href="venue.html">Venue Dashboard</a>
+        <a href="settings.html">Venue Settings</a>
+        <a href="login.html">Login</a>
+    </div>
+
+    <div class="container">
+
+        <!-- venue info -->
+        <div class="box">
+            <h2>Venue Dashboard</h2>
+
+            <!-- im waitting on back end -->
+            <!-- venue name and verification status (Pending Verification / Verified / Rejected) -->
+            <div class="waiting">waiting for back end to be coded</div>
+        </div>
+
+        <div class="row">
+
+            <!-- session controls -->
+            <div class="box">
+                <h2>Session</h2>
+
+                <!-- im waitting on back end -->
+                <!-- there is no login yet so we dont know which venue the staff member works at.
+                     using the demo venue (id 1) for now, see VENUE_ID in js/venue.js -->
+                <p>Venue ID: <b id="venue-id">1</b></p>
+
+                <!-- filled in by js/venue.js using GET /venues/{venue_id}/session -->
+                <p id="session-status">Loading...</p>
+                <p id="session-error" class="error-text"></p>
+
+                <button type="button" id="start-button" onclick="startSession()">Start Session</button>
+                <button type="button" id="end-button" class="button-red" onclick="endSession()">End Session</button>
+            </div>
+
+            <!-- qr code for patrons -->
+            <div class="box">
+                <h2>QR Code</h2>
+                <p>Put this up around the venue so people can join.</p>
+
+                <!-- the join code (qr_code) comes from the session -->
+                <p>Join code: <b id="qr-code">(start a session first)</b></p>
+                <p class="note">For now patrons join by typing the Venue ID on the Join page.</p>
+
+                <!-- im waitting on back end -->
+                <!-- the actual QR picture, and an endpoint that lets patrons join with the qr_code
+                     instead of the venue id -->
+                <div class="waiting">waiting for back end to be coded</div>
+            </div>
+
+        </div>
+
+        <!-- now playing / controls -->
+        <div class="box now-playing">
+            <h2>Now Playing</h2>
+
+            <!-- im waitting on back end -->
+            <!-- current song -->
+            <div class="waiting">waiting for back end to be coded</div>
+
+            <!-- im waitting on back end -->
+            <!-- Queue.skip() -->
+            <button type="button">Skip Song</button>
+        </div>
+
+        <!-- queue management -->
+        <div class="box">
+            <h2>Manage Queue</h2>
+
+            <!-- im waitting on back end -->
+            <!-- Queue items with reorder(item, newPos) and remove(item). rows are just an example -->
+            <div class="waiting">waiting for back end to be coded</div>
+
+            <table>
+                <tr>
+                    <th>#</th>
+                    <th>Title</th>
+                    <th>Artist</th>
+                    <th>Requested By</th>
+                    <th>Paid?</th>
+                    <th>Actions</th>
+                </tr>
+                <tr>
+                    <td>1</td>
+                    <td>Song Title</td>
+                    <td>Artist Name</td>
+                    <td>Guest</td>
+                    <td>No</td>
+                    <td>
+                        <button type="button" class="small-button">&uarr;</button>
+                        <button type="button" class="small-button">&darr;</button>
+                        <button type="button" class="small-button button-red">Remove</button>
+                    </td>
+                </tr>
+                <tr>
+                    <td>2</td>
+                    <td>Song Title</td>
+                    <td>Artist Name</td>
+                    <td>Guest</td>
+                    <td>Yes</td>
+                    <td>
+                        <button type="button" class="small-button">&uarr;</button>
+                        <button type="button" class="small-button">&darr;</button>
+                        <button type="button" class="small-button button-red">Remove</button>
+                    </td>
+                </tr>
+            </table>
+
+            <p class="note">Removing a paid song will refund the patron.</p>
+        </div>
+
+        <div class="row">
+
+            <!-- patrons -->
+            <div class="box">
+                <h2>Connected Patrons</h2>
+
+                <!-- im waitting on back end -->
+                <!-- list of Patrons in the session with a Block button (Venue.blockPatron(patron)) -->
+                <div class="waiting">waiting for back end to be coded</div>
+
+                <table>
+                    <tr>
+                        <th>Patron</th>
+                        <th>Connected At</th>
+                        <th></th>
+                    </tr>
+                    <tr>
+                        <td>Guest</td>
+                        <td>--:--</td>
+                        <td><button type="button" class="small-button button-red">Block</button></td>
+                    </tr>
+                </table>
+            </div>
+
+            <!-- bans -->
+            <div class="box">
+                <h2>Blocked Patrons</h2>
+
+                <!-- im waitting on back end -->
+                <!-- Ban list (reason + when it expires) -->
+                <div class="waiting">waiting for back end to be coded</div>
+
+                <label for="ban-reason">Reason for block</label>
+                <input type="text" id="ban-reason" placeholder="ex: spamming requests">
+
+                <label for="ban-length">Block for</label>
+                <select id="ban-length">
+                    <option>1 hour</option>
+                    <option>Rest of the night</option>
+                    <option>1 week</option>
+                    <option>Forever</option>
+                </select>
+            </div>
+
+        </div>
+
+        <!-- devices -->
+        <div class="box">
+            <h2>Devices</h2>
+            <p>Pair the speaker / computer that will actually play the music.</p>
+
+            <!-- im waitting on back end -->
+            <!-- list of Devices and their status -->
+            <div class="waiting">waiting for back end to be coded</div>
+
+            <label for="pair-code">Pairing Code</label>
+            <input type="text" id="pair-code" placeholder="code shown on the device">
+
+            <!-- im waitting on back end -->
+            <!-- Device.pair(code) -->
+            <button type="button">Pair Device</button>
+        </div>
+
+    </div>
+
+    <div class="footer">
+        Digital Jukebox - Capstone Project
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/venue.js"></script>
+</body>
+</html>

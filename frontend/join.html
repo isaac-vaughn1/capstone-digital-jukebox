@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Jukebox - Join a Session</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- header -->
+    <div class="header">
+        <h1>&#9835; Digital Jukebox</h1>
+    </div>
+
+    <!-- nav bar -->
+    <div class="nav">
+        <a href="index.html">Home</a>
+        <a href="join.html">Join a Session</a>
+        <a href="search.html">Request a Song</a>
+        <a href="queue.html">Queue</a>
+        <a href="venue.html">Venue Dashboard</a>
+        <a href="settings.html">Venue Settings</a>
+        <a href="login.html">Login</a>
+    </div>
+
+    <div class="container">
+
+        <div class="box">
+            <h2>Join a Session</h2>
+            <p>Scan the QR code at the venue, or type in the venue code below.</p>
+
+            <!-- js/join.js checks GET /venues/{venue_id}/session when you hit Join -->
+            <form id="join-form" onsubmit="joinSession(event)">
+                <label for="venue-code">Venue ID</label>
+                <input type="text" id="venue-code" name="venue" placeholder="ex: 1 (the demo bar)">
+
+                <label for="display-name">Display Name (optional)</label>
+                <input type="text" id="display-name" name="name" placeholder="what should we call you?">
+
+                <button type="submit">Join</button>
+            </form>
+
+            <!-- im waitting on back end -->
+            <!-- joining by scanning the QR code (qr_code) and Session.connect() for patrons arent made yet,
+                 so right now this just checks the venue has a session running -->
+            <div class="waiting">waiting for back end to be coded</div>
+        </div>
+
+        <div class="box">
+            <h2>Session Status</h2>
+
+            <p id="join-message">Type in a Venue ID and hit Join.</p>
+
+            <p class="note">If the venue doesn't have a session running you won't be able to join.</p>
+        </div>
+
+    </div>
+
+    <div class="footer">
+        Digital Jukebox - Capstone Project
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/join.js"></script>
+</body>
+</html>

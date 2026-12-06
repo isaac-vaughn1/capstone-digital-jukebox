@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Jukebox - Venue Settings</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- header -->
+    <div class="header">
+        <h1>&#9835; Digital Jukebox</h1>
+    </div>
+
+    <!-- nav bar -->
+    <div class="nav">
+        <a href="index.html">Home</a>
+        <a href="join.html">Join a Session</a>
+        <a href="search.html">Request a Song</a>
+        <a href="queue.html">Queue</a>
+        <a href="venue.html">Venue Dashboard</a>
+        <a href="settings.html">Venue Settings</a>
+        <a href="login.html">Login</a>
+    </div>
+
+    <div class="container">
+
+        <div class="box">
+            <h2>Venue Settings</h2>
+
+            <!-- im waitting on back end -->
+            <!-- load the current VenueSettings into this form and save them when you hit Save -->
+            <div class="waiting">waiting for back end to be coded</div>
+
+            <form action="#" method="post">
+
+                <h3>Payments</h3>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="paidMode"> Paid mode (patrons pay to request songs)
+                </label>
+
+                <label for="songPrice">Price per song ($)</label>
+                <input type="number" id="songPrice" name="songPrice" min="0" step="0.25" placeholder="1.00">
+
+                <h3>Queue Rules</h3>
+                <label for="queueLimit">Max songs in the queue</label>
+                <input type="number" id="queueLimit" name="queueLimit" min="1" placeholder="20">
+
+                <label for="repeatCooldown">Repeat cooldown (minutes before the same song can play again)</label>
+                <input type="number" id="repeatCooldown" name="repeatCooldown" min="0" placeholder="60">
+
+                <label class="checkbox-label">
+                    <input type="checkbox" name="explicitAllowed"> Allow explicit songs
+                </label>
+
+                <h3>Allowed Genres</h3>
+                <!-- im waitting on back end -->
+                <!-- the real genre list should come from the music provider, these are just placeholders -->
+                <div class="waiting">waiting for back end to be coded</div>
+                <label class="checkbox-label"><input type="checkbox" name="genres" value="rock"> Rock</label>
+                <label class="checkbox-label"><input type="checkbox" name="genres" value="pop"> Pop</label>
+                <label class="checkbox-label"><input type="checkbox" name="genres" value="country"> Country</label>
+                <label class="checkbox-label"><input type="checkbox" name="genres" value="hiphop"> Hip Hop</label>
+                <label class="checkbox-label"><input type="checkbox" name="genres" value="other"> Other</label>
+
+                <h3>Default Playlist</h3>
+                <p class="note">This plays when nobody has requested anything (ambient mode).</p>
+                <!-- im waitting on back end -->
+                <!-- list of the venue's Playlists -->
+                <div class="waiting">waiting for back end to be coded</div>
+
+                <br>
+                <button type="submit">Save Settings</button>
+            </form>
+        </div>
+
+    </div>
+
+    <div class="footer">
+        Digital Jukebox - Capstone Project
+    </div>
+
+</body>
+</html>
