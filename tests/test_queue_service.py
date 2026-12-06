@@ -3,7 +3,7 @@ from capstone_digital_jukebox.services.QueueService import QueueService
 from capstone_digital_jukebox.services.SessionService import SessionService
 from capstone_digital_jukebox.repositories.QueueRepository import InMemoryQueueRepository
 from capstone_digital_jukebox.repositories.SessionRepository import InMemorySessionRepository
-from capstone_digital_jukebox.models.QueueItem import QueueItemStatus
+from capstone_digital_jukebox.models.QueueItem import QueueItemStatus, QueueEmptyError, PlayerBusyError, NothingPlayingError
 from capstone_digital_jukebox.models.Song import SongNotFoundError
 from capstone_digital_jukebox.providers.FakeProvider import FakeProvider
 from capstone_digital_jukebox.models.Session import SessionNotFoundError, SessionAlreadyEndedError
@@ -217,3 +217,260 @@ def test_ended_session_queue_is_accessible():
 
     # Assertions
     assert len(queue_items) == 1
+
+def test_start_next_song_plays_oldest_queued_song():
+    session_repo = InMemorySessionRepository()
+    queue_repo = InMemoryQueueRepository()
+    provider = FakeProvider()
+    session_service = SessionService(session_repo)
+    queue_service = QueueService(queue_repo, session_repo, provider)
+
+    # Create a session
+    session = session_service.start_session(1)
+    assert session.session_id is not None
+
+    # Add multiple songs to the queue
+    song_ids = ["fake-1", "fake-2", "fake-3"]
+    for song_id in song_ids:
+        queue_service.add_to_queue(session.session_id, song_id)
+
+    # Start the next song
+    playing_item = queue_service.start_next_song(session.session_id)
+
+    # Assertions
+    assert playing_item is not None
+    assert playing_item.song.song_id == "fake-1"
+    assert playing_item.status == QueueItemStatus.PLAYING
+
+    with pytest.raises(PlayerBusyError):
+        queue_service.start_next_song(session.session_id)
+
+def test_next_song_plays_after_current_song_ends():
+    session_repo = InMemorySessionRepository()
+    queue_repo = InMemoryQueueRepository()
+    provider = FakeProvider()
+    session_service = SessionService(session_repo)
+    queue_service = QueueService(queue_repo, session_repo, provider)
+
+    # Create a session
+    session = session_service.start_session(1)
+    assert session.session_id is not None
+
+    # Add multiple songs to the queue
+    song_ids = ["fake-1", "fake-2", "fake-3"]
+    for song_id in song_ids:
+        queue_service.add_to_queue(session.session_id, song_id)
+
+    # Start the first song
+    playing_item1 = queue_service.start_next_song(session.session_id)
+    assert playing_item1.song.song_id == "fake-1"
+    assert playing_item1.status == QueueItemStatus.PLAYING
+
+    # Simulate ending the first song
+    playing_item1 = queue_service.finish_current_song(session.session_id)
+    assert playing_item1.status == QueueItemStatus.PLAYED
+
+    # Start the next song
+    playing_item2 = queue_service.start_next_song(session.session_id)
+    assert playing_item2.song.song_id == "fake-2"
+    assert playing_item2.status == QueueItemStatus.PLAYING
+
+def test_skip_current_song_starts_next_song():
+    session_repo = InMemorySessionRepository()
+    queue_repo = InMemoryQueueRepository()
+    provider = FakeProvider()
+    session_service = SessionService(session_repo)
+    queue_service = QueueService(queue_repo, session_repo, provider)
+
+    # Create a session
+    session = session_service.start_session(1)
+    assert session.session_id is not None
+
+    # Add multiple songs to the queue
+    song_ids = ["fake-1", "fake-2", "fake-3"]
+    for song_id in song_ids:
+        queue_service.add_to_queue(session.session_id, song_id)
+
+    # Start the first song
+    playing_item1 = queue_service.start_next_song(session.session_id)
+    assert playing_item1.song.song_id == "fake-1"
+    assert playing_item1.status == QueueItemStatus.PLAYING
+
+    # Skip the current song
+    skipped_item = queue_service.skip_current_song(session.session_id)
+    assert skipped_item.song.song_id == "fake-1"
+    assert skipped_item.status == QueueItemStatus.SKIPPED
+
+    # Start the next song
+    playing_item2 = queue_service.start_next_song(session.session_id)
+    assert playing_item2.song.song_id == "fake-2"
+    assert playing_item2.status == QueueItemStatus.PLAYING
+
+def test_start_next_song_raises_if_no_queued_songs():
+    session_repo = InMemorySessionRepository()
+    queue_repo = InMemoryQueueRepository()
+    provider = FakeProvider()
+    session_service = SessionService(session_repo)
+    queue_service = QueueService(queue_repo, session_repo, provider)
+
+    # Create a session
+    session = session_service.start_session(1)
+    assert session.session_id is not None
+
+    # Attempt to start the next song when there are no queued songs
+    with pytest.raises(QueueEmptyError):
+        queue_service.start_next_song(session.session_id)
+
+def test_finish_current_song_raises_if_nothing_playing():
+    session_repo = InMemorySessionRepository()
+    queue_repo = InMemoryQueueRepository()
+    provider = FakeProvider()
+    session_service = SessionService(session_repo)
+    queue_service = QueueService(queue_repo, session_repo, provider)
+
+    # Create a session
+    session = session_service.start_session(1)
+    assert session.session_id is not None
+
+    # Attempt to finish the current song when nothing is playing
+    with pytest.raises(NothingPlayingError):
+        queue_service.finish_current_song(session.session_id)
+
+def test_skip_current_song_raises_if_nothing_playing():
+    session_repo = InMemorySessionRepository()
+    queue_repo = InMemoryQueueRepository()
+    provider = FakeProvider()
+    session_service = SessionService(session_repo)
+    queue_service = QueueService(queue_repo, session_repo, provider)
+
+    # Create a session
+    session = session_service.start_session(1)
+    assert session.session_id is not None
+
+    # Attempt to skip the current song when nothing is playing
+    with pytest.raises(NothingPlayingError):
+        queue_service.skip_current_song(session.session_id)
+
+def test_get_currently_playing_is_none_if_nothing_playing():
+    session_repo = InMemorySessionRepository()
+    queue_repo = InMemoryQueueRepository()
+    provider = FakeProvider()
+    session_service = SessionService(session_repo)
+    queue_service = QueueService(queue_repo, session_repo, provider)
+
+    # Create a session
+    session = session_service.start_session(1)
+    assert session.session_id is not None
+
+    # Attempt to get the currently playing song when nothing is playing
+    currently_playing = queue_service.get_currently_playing(session.session_id)
+    assert currently_playing is None
+
+def test_get_currently_playing_returns_playing_song():
+    session_repo = InMemorySessionRepository()
+    queue_repo = InMemoryQueueRepository()
+    provider = FakeProvider()
+    session_service = SessionService(session_repo)
+    queue_service = QueueService(queue_repo, session_repo, provider)
+
+    # Create a session
+    session = session_service.start_session(1)
+    assert session.session_id is not None
+
+    # Add a song to the queue and start it
+    song_id = "fake-1"
+    queue_service.add_to_queue(session.session_id, song_id)
+    playing_item = queue_service.start_next_song(session.session_id)
+
+    # Get the currently playing song
+    currently_playing = queue_service.get_currently_playing(session.session_id)
+
+    # Assertions
+    assert currently_playing is not None
+    assert currently_playing.song.song_id == song_id
+    assert currently_playing.status == QueueItemStatus.PLAYING
+
+def test_playing_song_not_in_queue_while_playing():
+    session_repo = InMemorySessionRepository()
+    queue_repo = InMemoryQueueRepository()
+    provider = FakeProvider()
+    session_service = SessionService(session_repo)
+    queue_service = QueueService(queue_repo, session_repo, provider)
+
+    # Create a session
+    session = session_service.start_session(1)
+    assert session.session_id is not None
+
+    # Add a song to the queue and start it
+    song_id = "fake-1"
+    queue_service.add_to_queue(session.session_id, song_id)
+    playing_item = queue_service.start_next_song(session.session_id)
+
+    queue_items = queue_service.get_queue_for_session(session.session_id)
+    assert len(queue_items) == 0
+
+def test_unknown_session_raises_on_playback_actions():
+    session_repo = InMemorySessionRepository()
+    queue_repo = InMemoryQueueRepository()
+    provider = FakeProvider()
+    queue_service = QueueService(queue_repo, session_repo, provider)
+
+    unknown_session_id = 9999
+
+    with pytest.raises(SessionNotFoundError):
+        queue_service.start_next_song(unknown_session_id)
+
+    with pytest.raises(SessionNotFoundError):
+        queue_service.finish_current_song(unknown_session_id)
+
+    with pytest.raises(SessionNotFoundError):
+        queue_service.skip_current_song(unknown_session_id)
+
+    with pytest.raises(SessionNotFoundError):
+        queue_service.get_currently_playing(unknown_session_id)
+
+def test_ended_session_raises_on_playback_actions():
+    session_repo = InMemorySessionRepository()
+    queue_repo = InMemoryQueueRepository()
+    provider = FakeProvider()
+    session_service = SessionService(session_repo)
+    queue_service = QueueService(queue_repo, session_repo, provider)
+
+    # Create a session and end it
+    session = session_service.start_session(1)
+    assert session.session_id is not None
+    session_service.end_session(session.session_id)
+
+    with pytest.raises(SessionAlreadyEndedError):
+        queue_service.start_next_song(session.session_id)
+
+    with pytest.raises(SessionAlreadyEndedError):
+        queue_service.finish_current_song(session.session_id)
+
+    with pytest.raises(SessionAlreadyEndedError):
+        queue_service.skip_current_song(session.session_id)
+
+def test_multiple_sessions_playback_independently():
+    session_repo = InMemorySessionRepository()
+    queue_repo = InMemoryQueueRepository()
+    provider = FakeProvider()
+    session_service = SessionService(session_repo)
+    queue_service = QueueService(queue_repo, session_repo, provider)
+
+    # Create two sessions
+    session1 = session_service.start_session(1)
+    assert session1.session_id is not None
+    session2 = session_service.start_session(2)
+    assert session2.session_id is not None
+
+    # Add songs to both queues
+    queue_service.add_to_queue(session1.session_id, "fake-1")
+    queue_service.add_to_queue(session2.session_id, "fake-2")
+
+    # Start playback in both sessions
+    playing_item1 = queue_service.start_next_song(session1.session_id)
+    playing_item2 = queue_service.start_next_song(session2.session_id)
+
+    # Assertions
+    assert playing_item1.song.song_id == "fake-1"
+    assert playing_item2.song.song_id == "fake-2"
