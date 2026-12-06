@@ -4,8 +4,15 @@ from capstone_digital_jukebox.repositories.SqliteSessionRepository import Sqlite
 from capstone_digital_jukebox.services.SessionService import SessionService
 from capstone_digital_jukebox.providers.ProviderInterface import ProviderInterface
 from capstone_digital_jukebox.providers.FakeProvider import FakeProvider
+from capstone_digital_jukebox.services.QueueService import QueueService
+from capstone_digital_jukebox.repositories.QueueRepository import InMemoryQueueRepository
 
 music_provider = FakeProvider()
+queue_repo = InMemoryQueueRepository()
+
+def get_queue_service(db = Depends(get_db)) -> QueueService:
+    return QueueService(queue_repo, SqliteSessionRepository(db), music_provider)
+
 
 def get_music_provider() -> ProviderInterface:
     return music_provider

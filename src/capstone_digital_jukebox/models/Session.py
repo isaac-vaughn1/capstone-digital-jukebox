@@ -1,3 +1,12 @@
+class SessionAlreadyExistsError(Exception):
+    pass
+class SessionNotFoundError(Exception):
+    pass
+class SessionAlreadyEndedError(Exception):
+    pass
+
+
+
 class Session:
     def __init__(self, venue_id: int, active: bool = False, session_id: int | None = None, qr_code: str | None = None):
         self.venue_id = venue_id
