@@ -3,6 +3,14 @@ from enum import Enum
 from uuid import uuid4
 from datetime import datetime, timezone
 
+class QueueEmptyError(Exception):
+    pass
+class PlayerBusyError(Exception):
+    pass
+class NothingPlayingError(Exception):
+    pass
+
+
 class QueueItemStatus(Enum):
     REQUESTED = "requested"
     QUEUED = "queued"
