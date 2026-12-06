@@ -1,13 +1,14 @@
-from capstone_digital_jukebox.repositories.SessionRepository import InMemorySessionRepository
+from fastapi import Depends
+from capstone_digital_jukebox.db import get_db
+from capstone_digital_jukebox.repositories.SqliteSessionRepository import SqliteSessionRepository
 from capstone_digital_jukebox.services.SessionService import SessionService
 from capstone_digital_jukebox.providers.ProviderInterface import ProviderInterface
 from capstone_digital_jukebox.providers.FakeProvider import FakeProvider
 
-session_repo = InMemorySessionRepository()
 music_provider = FakeProvider()
 
 def get_music_provider() -> ProviderInterface:
     return music_provider
 
-def get_session_service() -> SessionService:
-    return SessionService(session_repo)
+def get_session_service(db = Depends(get_db)) -> SessionService:
+    return SessionService(SqliteSessionRepository(db))

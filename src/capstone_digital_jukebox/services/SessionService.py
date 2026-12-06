@@ -7,6 +7,8 @@ class SessionNotFoundError(Exception):
     pass
 class SessionAlreadyEndedError(Exception):
     pass
+class VenueNotReadyError(Exception):
+    pass
 
 class SessionService:
     def __init__(self, repo: SessionRepository):

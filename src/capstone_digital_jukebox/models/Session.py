@@ -1,8 +1,8 @@
-from uuid import uuid4
 class Session:
-    def __init__(self, venue_id: str, active: bool = False):
+    def __init__(self, venue_id: int, active: bool = False, session_id: int | None = None, qr_code: str | None = None):
         self.venue_id = venue_id
-        self.session_id = str(uuid4())
+        self.session_id = session_id
+        self.qr_code = qr_code
         self.is_active = active
 
     def end_session(self):
