@@ -1,8 +1,17 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from capstone_digital_jukebox.db import init_db
 from capstone_digital_jukebox.routes.sessions import session_router
 from capstone_digital_jukebox.routes.songs import song_router
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app):
+    init_db()
+    yield
+
+# lifespan runs init_db() once when the server starts so the tables exist before the first request
+app = FastAPI(lifespan=lifespan)
 app.include_router(session_router)
 app.include_router(song_router)
 
