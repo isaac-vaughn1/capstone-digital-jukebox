@@ -1,0 +1,30 @@
+from capstone_digital_jukebox.providers.ProviderInterface import ProviderInterface
+from capstone_digital_jukebox.models.Song import Song
+
+
+class FakeProvider(ProviderInterface):
+    def __init__(self):
+        self.songs = []
+        for i in range(5):
+            self.songs.append(Song(
+                id=f"fake-{i}",
+                title=f"Fake Song {i}",
+                artist=f"Fake Artist {i % 2}",
+                genre="Fake Genre",
+                duration=180.0 + i, #seconds
+                is_explicit= i % 2 == 0
+            ))
+
+    def get_song(self, song_id: str) -> Song | None:
+        # Return a fake song for testing purposes
+        for song in self.songs:
+            if song.song_id == song_id:
+                return song
+        return None
+
+    def search(self, query: str):
+        # Return a list of fake songs for testing purposes
+        query = query.strip().lower()
+        if not query:
+            return []
+        return [song for song in self.songs if query.lower() in song.title.lower() or query.lower() in song.artist.lower()]
