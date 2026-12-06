@@ -33,7 +33,7 @@ Only requests that say they take a JSON body do so. Send it with the header `Con
 { "detail": "Session not found" }
 ```
 
-A 422 (a required parameter or body field is missing) has a list in `detail`. `loc` says which one, for example `["query", "q"]` for the search text or `["body", "song_id"]` for a queue request:
+A 422 (a required parameter or body field is missing, or a value has the wrong type) has a list in `detail`. `loc` says which one, for example `["query", "q"]` for the search text or `["body", "song_id"]` for a queue request:
 
 ```json
 {
@@ -42,6 +42,8 @@ A 422 (a required parameter or body field is missing) has a list in `detail`. `l
   ]
 }
 ```
+
+`venue_id` and `session_id` in a URL must be integers. Anything else, such as `/sessions/abc/queue`, returns a 422 with `loc` set to `["path", "session_id"]` and `"type": "int_parsing"`. `song_id` is a string.
 
 ## Sessions
 
@@ -160,8 +162,8 @@ Each session has its own queue. The same song can be in a queue more than once, 
 
 ```json
 {
-  "item_id": "30433b9b-405c-473f-bf18-465811b4fa5d",
-  "session_id": "445d023c-2fd6-458b-b1b9-e88c8cee798c",
+  "item_id": "4f46fe43-67c0-427d-bb7f-f833eb5b5f6b",
+  "session_id": 1,
   "song": {
     "song_id": "fake-1",
     "title": "Fake Song 1",
@@ -171,14 +173,14 @@ Each session has its own queue. The same song can be in a queue more than once, 
     "is_explicit": false
   },
   "status": "queued",
-  "added_at": "2026-12-06T21:51:57.919844Z"
+  "added_at": "2026-12-06T22:35:11.370960Z"
 }
 ```
 
 | Field | Type | Notes |
 |---|---|---|
-| `item_id` | string | Identifies this entry, not the song |
-| `session_id` | string | The session the item belongs to |
+| `item_id` | string | Identifies this entry, not the song. Currently a UUID string, which may become an integer when queues move to the database |
+| `session_id` | integer | The session the item belongs to |
 | `song` | object | A song object, as described under Songs |
 | `status` | string | `queued` for everything the API returns today |
 | `added_at` | string | UTC timestamp. Items are listed oldest first |
@@ -201,7 +203,7 @@ Use a `song_id` from `GET /songs?q=...`.
 | 404 | No session has this ID | `{ "detail": "Session not found" }` |
 | 404 | No song has this ID | `{ "detail": "Song not found" }` |
 | 409 | The session has ended | `{ "detail": "Session has already ended" }` |
-| 422 | The body is missing or has no `song_id` | Validation error, as shown under Errors |
+| 422 | The body is missing or has no `song_id`, or `session_id` is not an integer | Validation error, as shown under Errors |
 
 ### View a session's queue
 
@@ -213,6 +215,7 @@ Returns only items with status `queued`, oldest first.
 |---|---|---|
 | 200 | Queue returned | List of queue item objects, empty (`[]`) if nothing is queued |
 | 404 | No session has this ID | `{ "detail": "Session not found" }` |
+| 422 | `session_id` is not an integer | Validation error, as shown under Errors |
 
 The queue of an ended session can still be viewed. Songs cannot be added to it.
 
@@ -222,5 +225,7 @@ The queue of an ended session can still be viewed. Songs cannot be added to it.
 
 ## Current limitations
 
+- Sessions are stored in the SQLite database and survive a server restart. **Queues are held in memory** and are lost when the server restarts or reloads, so a restored session starts with an empty queue.
+- Songs come from a fake provider until Spotify is connected.
 - There is no login or permission check yet. Anyone can start or end any venue's session
 - CORS is not configured, so a browser app served from a different origin (including a different port) cannot call the API directly yet.

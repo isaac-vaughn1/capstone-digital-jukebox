@@ -18,7 +18,8 @@ def test_add_song_to_queue():
     queue_service = QueueService(queue_repo, session_repo, provider)
 
     # Create a session
-    session = session_service.start_session("venue_1")
+    session = session_service.start_session(1)
+    assert session.session_id is not None
 
     # Add a song to the queue
     song_id = "fake-1"
@@ -37,7 +38,7 @@ def test_add_song_to_queue_with_invalid_session():
     queue_service = QueueService(queue_repo, session_repo, provider)
 
     song_id = "fake-1"
-    invalid_session_id = "invalid-session-id"
+    invalid_session_id = 9999
 
     with pytest.raises(SessionNotFoundError):
         queue_service.add_to_queue(invalid_session_id, song_id)
@@ -50,7 +51,8 @@ def test_songs_returned_in_queue_order():
     queue_service = QueueService(queue_repo, session_repo, provider)
 
     # Create a session
-    session = session_service.start_session("venue_1")
+    session = session_service.start_session(1)
+    assert session.session_id is not None
 
     # Add multiple songs to the queue
     song_ids = ["fake-1", "fake-2", "fake-3"]
@@ -74,7 +76,8 @@ def test_same_song_added_multiple_times():
     queue_service = QueueService(queue_repo, session_repo, provider)
 
     # Create a session
-    session = session_service.start_session("venue_1")
+    session = session_service.start_session(1)
+    assert session.session_id is not None
 
     # Add the same song multiple times to the queue
     song_id = "fake-1"
@@ -97,8 +100,10 @@ def test_two_sessions_have_separate_queues():
     queue_service = QueueService(queue_repo, session_repo, provider)
 
     # Create two sessions
-    session1 = session_service.start_session("venue_1")
-    session2 = session_service.start_session("venue_2")
+    session1 = session_service.start_session(1)
+    assert session1.session_id is not None
+    session2 = session_service.start_session(2)
+    assert session2.session_id is not None
 
     # Add songs to both queues
     queue_service.add_to_queue(session1.session_id, "fake-1")
@@ -124,7 +129,8 @@ def test_new_session_queue_is_empty():
     queue_service = QueueService(queue_repo, session_repo, provider)
 
     # Create a new session
-    session = session_service.start_session("venue_1")
+    session = session_service.start_session(1)
+    assert session.session_id is not None
 
     # Retrieve the queue for the new session
     queue_items = queue_service.get_queue_for_session(session.session_id)
@@ -138,7 +144,7 @@ def test_unknown_session_raises_on_retrieve_queue():
     provider = FakeProvider()
     queue_service = QueueService(queue_repo, session_repo, provider)
 
-    unknown_session_id = "unknown-session-id"
+    unknown_session_id = 9999
 
     with pytest.raises(SessionNotFoundError):
         queue_service.get_queue_for_session(unknown_session_id)
@@ -149,7 +155,7 @@ def test_unknown_session_raises_on_add_to_queue():
     provider = FakeProvider()
     queue_service = QueueService(queue_repo, session_repo, provider)
 
-    unknown_session_id = "unknown-session-id"
+    unknown_session_id = 9999
     song_id = "fake-1"
 
     with pytest.raises(SessionNotFoundError):
@@ -164,7 +170,8 @@ def test_add_song_to_queue_with_invalid_song():
     queue_service = QueueService(queue_repo, session_repo, provider)
 
     # Create a session
-    session = session_service.start_session("venue_1")
+    session = session_service.start_session(1)
+    assert session.session_id is not None
 
     # Attempt to add an invalid song to the queue
     invalid_song_id = "invalid-song-id"
@@ -182,7 +189,8 @@ def test_add_to_ended_session_raises():
     queue_service = QueueService(queue_repo, session_repo, provider)
 
     # Create a session and end it
-    session = session_service.start_session("venue_1")
+    session = session_service.start_session(1)
+    assert session.session_id is not None
     session_service.end_session(session.session_id)
 
     # Attempt to add a song to the ended session
@@ -199,7 +207,8 @@ def test_ended_session_queue_is_accessible():
     queue_service = QueueService(queue_repo, session_repo, provider)
 
     # Create a session and end it
-    session = session_service.start_session("venue_1")
+    session = session_service.start_session(1)
+    assert session.session_id is not None
     queue_service.add_to_queue(session.session_id, "fake-1")
     session_service.end_session(session.session_id)
 

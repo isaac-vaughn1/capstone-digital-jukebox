@@ -16,7 +16,7 @@ class QueueItemStatus(Enum):
 
 
 class QueueItem:
-    def __init__(self, song: Song, session_id: str, status: QueueItemStatus = QueueItemStatus.REQUESTED):
+    def __init__(self, song: Song, session_id: int, status: QueueItemStatus = QueueItemStatus.REQUESTED):
         self.item_id = str(uuid4())
         self.song = song
         self.session_id = session_id

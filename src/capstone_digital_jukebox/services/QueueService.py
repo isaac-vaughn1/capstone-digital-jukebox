@@ -2,8 +2,8 @@ from capstone_digital_jukebox.repositories.SessionRepository import SessionRepos
 from capstone_digital_jukebox.repositories.QueueRepository import QueueRepository
 from capstone_digital_jukebox.providers.ProviderInterface import ProviderInterface
 from capstone_digital_jukebox.models.QueueItem import QueueItem, QueueItemStatus
-from capstone_digital_jukebox.models.Session import Session, SessionNotFoundError, SessionAlreadyExistsError, SessionAlreadyEndedError
-from capstone_digital_jukebox.models.Song import Song, SongNotFoundError
+from capstone_digital_jukebox.models.Session import SessionNotFoundError, SessionAlreadyEndedError
+from capstone_digital_jukebox.models.Song import SongNotFoundError
 
 class QueueService:
     def __init__(self, queue_repo: QueueRepository, session_repo: SessionRepository, music_provider: ProviderInterface):
@@ -11,7 +11,7 @@ class QueueService:
         self.session_repo = session_repo
         self.music_provider = music_provider
 
-    def add_to_queue(self, session_id: str, song_id: str):
+    def add_to_queue(self, session_id: int, song_id: str):
         session = self.session_repo.get(session_id)
         if not session:
             raise SessionNotFoundError(f"No active session found for session {session_id}.")
@@ -27,7 +27,7 @@ class QueueService:
         self.queue_repo.save(queue_item)
         return queue_item
 
-    def get_queue_for_session(self, session_id: str):
+    def get_queue_for_session(self, session_id: int):
         session = self.session_repo.get(session_id)
         if not session:
             raise SessionNotFoundError(f"No active session found for session {session_id}.")
@@ -36,7 +36,7 @@ class QueueService:
         queue = self.queue_repo.list_by_session(session_id)
         return [item for item in queue if item.status == QueueItemStatus.QUEUED]
 
-    def get_next_queue_item(self, session_id: str):
+    def get_next_queue_item(self, session_id: int):
         session = self.session_repo.get(session_id)
         if not session:
             raise SessionNotFoundError(f"No active session found for session {session_id}.")

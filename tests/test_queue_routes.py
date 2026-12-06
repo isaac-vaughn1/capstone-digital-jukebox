@@ -1,11 +1,14 @@
-from fastapi.testclient import TestClient
+import pytest
 from pytest import raises
-from capstone_digital_jukebox.main import app
+from capstone_digital_jukebox import dependencies
+from capstone_digital_jukebox.repositories.QueueRepository import InMemoryQueueRepository
 
-client = TestClient(app)
+@pytest.fixture(autouse=True)
+def fresh_queue_repo(monkeypatch):
+    monkeypatch.setattr(dependencies, "queue_repo", InMemoryQueueRepository())
 
-def test_add_song_to_queue_success():
-    response = client.post("/venues/q-venue-1/session")
+def test_add_song_to_queue_success(client, venue_id):
+    response = client.post(f"/venues/{venue_id}/session")
     session_id = response.json()["session_id"]
 
     add_song_response = client.post(f"/sessions/{session_id}/queue", json={"song_id": "fake-1"})
@@ -13,14 +16,14 @@ def test_add_song_to_queue_success():
     data = add_song_response.json()
     assert data["song"]["song_id"] == "fake-1"
 
-def test_add_song_to_queue_session_not_found():
-    response = client.post("/sessions/nonexistent-session-id/queue", json={"song_id": "fake-1"})
+def test_add_song_to_queue_session_not_found(client):
+    response = client.post("/sessions/9999/queue", json={"song_id": "fake-1"})
     assert response.status_code == 404
     data = response.json()
     assert data["detail"] == "Session not found"
 
-def test_get_queue_success():
-    response = client.post("/venues/q-venue-2/session")
+def test_get_queue_success(client, venue_id):
+    response = client.post(f"/venues/{venue_id}/session")
     session_id = response.json()["session_id"]
 
     client.post(f"/sessions/{session_id}/queue", json={"song_id": "fake-1"})
@@ -36,8 +39,8 @@ def test_get_queue_success():
     assert data[1]["song"]["song_id"] == "fake-2"
     assert data[1]["status"] == "queued"
 
-def test_same_song_added_multiple_times():
-    response = client.post("/venues/q-venue-3/session")
+def test_same_song_added_multiple_times(client, venue_id):
+    response = client.post(f"/venues/{venue_id}/session")
     session_id = response.json()["session_id"]
 
     client.post(f"/sessions/{session_id}/queue", json={"song_id": "fake-1"})
@@ -53,8 +56,8 @@ def test_same_song_added_multiple_times():
     assert data[1]["song"]["song_id"] == "fake-1"
     assert data[1]["status"] == "queued"
 
-def test_new_session_starts_with_empty_queue():
-    response = client.post("/venues/q-venue-4/session")
+def test_new_session_starts_with_empty_queue(client, venue_id):
+    response = client.post(f"/venues/{venue_id}/session")
     session_id = response.json()["session_id"]
 
     get_queue_response = client.get(f"/sessions/{session_id}/queue")
@@ -63,14 +66,14 @@ def test_new_session_starts_with_empty_queue():
     assert isinstance(data, list)
     assert len(data) == 0
 
-def test_get_queue_session_not_found():
-    response = client.get("/sessions/nonexistent-session-id/queue")
+def test_get_queue_session_not_found(client):
+    response = client.get("/sessions/9999/queue")
     assert response.status_code == 404
     data = response.json()
     assert data["detail"] == "Session not found"
 
-def test_add_unknown_song_to_queue():
-    response = client.post("/venues/q-venue-5/session")
+def test_add_unknown_song_to_queue(client, venue_id):
+    response = client.post(f"/venues/{venue_id}/session")
     session_id = response.json()["session_id"]
 
     add_song_response = client.post(f"/sessions/{session_id}/queue", json={"song_id": "nonexistent-song-id"})
@@ -79,8 +82,8 @@ def test_add_unknown_song_to_queue():
     assert data["detail"] == "Song not found"
     assert len(client.get(f"/sessions/{session_id}/queue").json()) == 0
 
-def test_add_song_to_ended_session():
-    response = client.post("/venues/q-venue-6/session")
+def test_add_song_to_ended_session(client, venue_id):
+    response = client.post(f"/venues/{venue_id}/session")
     session_id = response.json()["session_id"]
 
     client.post(f"/sessions/{session_id}/end")
@@ -90,8 +93,8 @@ def test_add_song_to_ended_session():
     data = add_song_response.json()
     assert data["detail"] == "Session has already ended"
 
-def test_get_queue_for_ended_session():
-    response = client.post("/venues/q-venue-7/session")
+def test_get_queue_for_ended_session(client, venue_id):
+    response = client.post(f"/venues/{venue_id}/session")
     session_id = response.json()["session_id"]
 
     client.post(f"/sessions/{session_id}/queue", json={"song_id": "fake-1"})
@@ -104,8 +107,8 @@ def test_get_queue_for_ended_session():
     assert isinstance(data, list)
     assert len(data) == 1
 
-def test_add_song_no_body():
-    response = client.post("/venues/q-venue-8/session")
+def test_add_song_no_body(client, venue_id):
+    response = client.post(f"/venues/{venue_id}/session")
     session_id = response.json()["session_id"]
 
     add_song_response = client.post(f"/sessions/{session_id}/queue", json={})
@@ -115,8 +118,8 @@ def test_add_song_no_body():
 
 
 
-def test_queue_order_preserved():
-    response = client.post("/venues/q-venue-9/session")
+def test_queue_order_preserved(client, venue_id):
+    response = client.post(f"/venues/{venue_id}/session")
     session_id = response.json()["session_id"]
 
     client.post(f"/sessions/{session_id}/queue", json={"song_id": "fake-1"})

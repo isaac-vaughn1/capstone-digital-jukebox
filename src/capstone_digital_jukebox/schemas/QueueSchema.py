@@ -9,7 +9,7 @@ class AddSongRequest(BaseModel):
 class QueueItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     item_id: str
-    session_id: str
+    session_id: int
     song: SongResponse
     status: QueueItemStatus
     added_at: datetime
