@@ -1,5 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
-from capstone_digital_jukebox.dependencies import get_session_service
+from capstone_digital_jukebox.dependencies import get_session_service, get_venue_service, require_role
+from capstone_digital_jukebox.models.User import User
+from capstone_digital_jukebox.models.Venue import NotVenueOwnerError
+from capstone_digital_jukebox.services.VenueService import VenueService
 from capstone_digital_jukebox.services.SessionService import SessionService, VenueNotReadyError
 from capstone_digital_jukebox.models.Session import SessionNotFoundError, SessionAlreadyExistsError, SessionAlreadyEndedError
 from capstone_digital_jukebox.schemas.SessionSchema import SessionResponse
@@ -7,7 +10,14 @@ from capstone_digital_jukebox.schemas.SessionSchema import SessionResponse
 session_router = APIRouter()
 
 @session_router.post("/venues/{venue_id}/session", status_code=201, response_model=SessionResponse)
-async def create_session(venue_id: int, session_service: SessionService = Depends(get_session_service)):
+async def create_session(venue_id: int,
+                         user: User = Depends(require_role("owner", "admin")),
+                         venue_service: VenueService = Depends(get_venue_service),
+                         session_service: SessionService = Depends(get_session_service)):
+    try:
+        venue_service.check_can_manage(user, venue_id)
+    except NotVenueOwnerError:
+        raise HTTPException(status_code=403, detail="You can only manage your own venue")
     try:
         session = session_service.start_session(venue_id)
         return session
@@ -17,7 +27,14 @@ async def create_session(venue_id: int, session_service: SessionService = Depend
         raise HTTPException(status_code=409, detail="Venue must be approved before starting a session")
 
 @session_router.post("/sessions/{session_id}/end", status_code=200, response_model=SessionResponse)
-async def end_session(session_id: int, session_service: SessionService = Depends(get_session_service)):
+async def end_session(session_id: int,
+                      user: User = Depends(require_role("owner", "admin")),
+                      venue_service: VenueService = Depends(get_venue_service),
+                      session_service: SessionService = Depends(get_session_service)):
+    try:
+        venue_service.check_can_manage_session(user, session_id)
+    except NotVenueOwnerError:
+        raise HTTPException(status_code=403, detail="You can only manage your own venue")
     try:
         session = session_service.end_session(session_id)
         return session

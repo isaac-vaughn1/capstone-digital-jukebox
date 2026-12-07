@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from capstone_digital_jukebox.db import connect, create_tables, get_db
 from capstone_digital_jukebox.main import app
 from capstone_digital_jukebox.queries import accounts, venues
+from capstone_digital_jukebox.auth import make_token
 
 
 @pytest.fixture
@@ -15,11 +16,11 @@ def db(tmp_path):
 
 
 @pytest.fixture
-def venue_id(db):
-    # An owner with an approved venue ready to start a session
-    _, venue_id = accounts.create_owner_with_venue(db, "owner", "owner@test.com", "x", "Test Bar")
+def venue_id(db, client):
+    # An owner with an approved venue ready to start a session, and the client is logged in as them
+    owner_id, venue_id = accounts.create_owner_with_venue(db, "owner", "owner@test.com", "x", "Test Bar")
     venues.set_venue_status(db, venue_id, "idle")
-
+    client.headers["Authorization"] = f"Bearer {make_token(owner_id)}"
     return venue_id
 
 
