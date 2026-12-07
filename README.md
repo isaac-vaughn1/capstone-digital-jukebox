@@ -1,1 +1,43 @@
-# capstone-digital-jukebox
+# Digital Jukebox
+
+A jukebox web app for bars and cafes. Patrons scan a QR code, search songs, and request them into a live queue
+
+## Setup
+
+You need [uv](https://docs.astral.sh/uv/). It installs the right Python version and extras
+
+```powershell
+uv sync
+```
+
+## Run the tests
+
+```powershell
+uv run pytest
+```
+
+## Run the app
+
+```powershell
+uv run fastapi dev src/capstone_digital_jukebox/main.py
+```
+
+Open http://127.0.0.1:8000/docs to try all the endpoints
+
+## Database
+
+The app uses SQLite. `jukebox.db` is created in the project root the first time the server starts, using `database/schema.sql` plus the demo logins in `database/seed.sql`.
+
+Demo data (every password is `password`):
+
+| Username | Role | Notes |
+|---|---|---|
+| demo_admin | admin | approves venues |
+| demo_owner | owner | owns **Demo Bar** (venue_id `1`), already approved |
+| demo_fan | patron | |
+
+To try a session, start the server and call `POST /venues/1/session` in `/docs`.
+
+**Reset the database:** stop the server, delete `jukebox.db`, and start the server again. Do this after any change to `schema.sql`.
+
+To browse the data, open `jukebox.db` with the SQLite Viewer extension in VS Code or with DB Browser for SQLite.
