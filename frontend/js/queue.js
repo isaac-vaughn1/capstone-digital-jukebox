@@ -42,7 +42,7 @@ function loadQueue() {
                 "<td>" + (i + 1) + "</td>" +
                 "<td>" + escapeHtml(item.song.title) + explicit + "</td>" +
                 "<td>" + escapeHtml(item.song.artist) + "</td>" +
-                "<td>" + formatDuration(item.song.duration) + "</td>" +
+                "<td>" + formatDuration(item.song.duration_seconds) + "</td>" +
                 "<td>" + who + "</td>";
             body.appendChild(row);
         }

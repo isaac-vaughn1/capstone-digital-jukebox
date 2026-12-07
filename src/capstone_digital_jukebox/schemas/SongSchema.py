@@ -5,6 +5,8 @@ class SongResponse(BaseModel):
     song_id: str
     title: str
     artist: str
-    genre: str
-    duration: float
+    album: str | None = None
+    album_art_url: str | None = None
+    duration_seconds: int
     is_explicit: bool
+    genres: list[str] = []

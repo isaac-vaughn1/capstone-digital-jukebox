@@ -109,20 +109,24 @@ An ended session cannot be restarted. Start a new one for the venue, which gets 
   "song_id": "fake-1",
   "title": "Fake Song 1",
   "artist": "Fake Artist 1",
-  "genre": "Fake Genre",
-  "duration": 181.0,
-  "is_explicit": false
+  "album": "Fake Album 1",
+  "album_art_url": null,
+  "duration_seconds": 181,
+  "is_explicit": false,
+  "genres": ["fake genre"]
 }
 ```
 
 | Field | Type | Notes |
 |---|---|---|
-| `song_id` | string | Identifies the song |
+| `song_id` | string | Spotify track ID (fake IDs for now) |
 | `title` | string | |
 | `artist` | string | |
-| `genre` | string | |
-| `duration` | number | Length in seconds |
+| `album` | string or null | |
+| `album_art_url` | string or null | Cover image link |
+| `duration_seconds` | integer | Length in seconds |
 | `is_explicit` | boolean | |
+| `genres` | list of strings | Lowercase; can be empty |
 
 ### Search for songs
 
