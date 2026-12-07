@@ -166,24 +166,26 @@ Each session has its own queue. The same song can be in a queue more than once, 
 
 ```json
 {
-  "item_id": "4f46fe43-67c0-427d-bb7f-f833eb5b5f6b",
+  "item_id": 1,
   "session_id": 1,
   "song": {
     "song_id": "fake-1",
     "title": "Fake Song 1",
     "artist": "Fake Artist 1",
-    "genre": "Fake Genre",
-    "duration": 181.0,
-    "is_explicit": false
+    "album": "Fake Album 1",
+    "album_art_url": null,
+    "duration_seconds": 181,
+    "is_explicit": false,
+    "genres": ["fake genre"]
   },
   "status": "queued",
-  "added_at": "2026-12-06T22:35:11.370960Z"
+  "added_at": "2026-12-06T22:35:11Z"
 }
 ```
 
 | Field | Type | Notes |
 |---|---|---|
-| `item_id` | string | Identifies this entry, not the song. Currently a UUID string, which may become an integer when queues move to the database |
+| `item_id` | integer | Identifies this entry, not the song. Assigned by the database |
 | `session_id` | integer | The session the item belongs to |
 | `song` | object | A song object, as described under Songs |
 | `status` | string | `queued` for everything the API returns today |
@@ -221,7 +223,7 @@ Returns only items with status `queued`, oldest first.
 | 404 | No session has this ID | `{ "detail": "Session not found" }` |
 | 422 | `session_id` is not an integer | Validation error, as shown under Errors |
 
-The queue of an ended session can still be viewed. Songs cannot be added to it.
+An ended session's queue can still be viewed, but it's empty. Ending a session removes the waiting songs. Songs cannot be added to it.
 
 ## Health check
 
@@ -229,7 +231,7 @@ The queue of an ended session can still be viewed. Songs cannot be added to it.
 
 ## Current limitations
 
-- Sessions are stored in the SQLite database and survive a server restart. **Queues are held in memory** and are lost when the server restarts or reloads, so a restored session starts with an empty queue.
+- Sessions and queues are stored in the SQLite database and survive a server restart.
 - Songs come from a fake provider until Spotify is connected.
 - There is no login or permission check yet. Anyone can start or end any venue's session
 - CORS is not configured, so a browser app served from a different origin (including a different port) cannot call the API directly yet.
