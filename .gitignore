@@ -22,5 +22,8 @@ htmlcov/
 .env.*
 !.env.example
 
+# Spotify login tokens
+.spotify_cache
+
 # Local SQLite database
 *.db

@@ -24,7 +24,7 @@ def pause(device_id: str) -> None:
 def seek(position_sec: int, device_id: str) -> None:
     sp = get_client()
     try:
-        sp.seek_track(position_ms=position_sec, device_id=device_id)
+        sp.seek_track(position_ms=position_sec * 1000, device_id=device_id)
     except SpotifyException as e:
         logging.error(f"Failed to seek playback to {position_sec}s on device {device_id} (HTTP {e.http_status}): {e.msg}")
         raise
