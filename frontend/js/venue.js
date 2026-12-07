@@ -1,0 +1,146 @@
+// venue.js - venue dashboard (start / end session)
+
+// im waitting on back end
+// no login yet, so just use the demo venue the db seeds (Demo Bar = venue 1)
+var VENUE_ID = 1;
+
+// the session we are showing right now (null if there isnt one)
+var currentSession = null;
+
+function showSession() {
+    var status = document.getElementById("session-status");
+    var qr = document.getElementById("qr-code");
+    var startButton = document.getElementById("start-button");
+    var endButton = document.getElementById("end-button");
+
+    if (currentSession && currentSession.is_active) {
+        status.innerHTML = "Status: <b class=\"good-text\">Hosting</b> (session #" + escapeHtml(String(currentSession.session_id)) + ")";
+        qr.textContent = currentSession.qr_code || "(no code)";
+        startButton.disabled = true;
+        endButton.disabled = false;
+    } else {
+        status.innerHTML = "Status: <b>Idle</b> (no session running)";
+        qr.textContent = "(start a session first)";
+        startButton.disabled = false;
+        endButton.disabled = true;
+    }
+
+    loadQueue();
+}
+
+// GET /sessions/{session_id}/queue and put it in the Manage Queue table
+function loadQueue() {
+    var message = document.getElementById("manage-queue-message");
+    var table = document.getElementById("manage-queue-table");
+    var body = document.getElementById("manage-queue-body");
+
+    if (!currentSession || !currentSession.is_active) {
+        message.textContent = "Start a session to see the queue.";
+        table.style.display = "none";
+        return;
+    }
+
+    callApi("GET", "/sessions/" + currentSession.session_id + "/queue").then(function (result) {
+        if (!result.ok) {
+            message.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
+            table.style.display = "none";
+            return;
+        }
+
+        var items = result.data;
+        if (items.length === 0) {
+            message.textContent = "Nobody has requested anything yet.";
+            table.style.display = "none";
+            return;
+        }
+
+        message.textContent = items.length + " song(s) in the queue:";
+        body.innerHTML = "";
+
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i];
+            var row = document.createElement("tr");
+            row.setAttribute("data-item-id", item.item_id);
+
+            // im waitting on back end
+            // Requested By and Paid? dont come back from the queue endpoint yet
+            row.innerHTML =
+                "<td>" + (i + 1) + "</td>" +
+                "<td>" + escapeHtml(item.song.title) + "</td>" +
+                "<td>" + escapeHtml(item.song.artist) + "</td>" +
+                "<td><i>?</i></td>" +
+                "<td><i>?</i></td>" +
+                "<td>" +
+                "<button type=\"button\" class=\"small-button\" onclick=\"notReady('Moving songs')\">&uarr;</button> " +
+                "<button type=\"button\" class=\"small-button\" onclick=\"notReady('Moving songs')\">&darr;</button> " +
+                "<button type=\"button\" class=\"small-button button-red\" onclick=\"notReady('Removing songs')\">Remove</button>" +
+                "</td>";
+            body.appendChild(row);
+        }
+
+        table.style.display = "table";
+    });
+}
+
+// im waitting on back end
+// no reorder / remove endpoints yet so the buttons just say that
+function notReady(what) {
+    document.getElementById("manage-queue-action").textContent =
+        what + " is waiting for back end to be coded.";
+}
+
+function showError(message) {
+    document.getElementById("session-error").textContent = message;
+}
+
+// GET /venues/{venue_id}/session
+function loadSession() {
+    callApi("GET", "/venues/" + VENUE_ID + "/session").then(function (result) {
+        if (result.ok) {
+            currentSession = result.data;
+        } else if (result.status === 404) {
+            currentSession = null; // no session is fine, venue is just idle
+        } else {
+            showError(errorText(result));
+        }
+        showSession();
+    });
+}
+
+// POST /venues/{venue_id}/session
+function startSession() {
+    showError("");
+    callApi("POST", "/venues/" + VENUE_ID + "/session").then(function (result) {
+        if (result.ok) {
+            currentSession = result.data;
+            showSession();
+        } else {
+            showError(errorText(result));
+        }
+    });
+}
+
+// POST /sessions/{session_id}/end
+function endSession() {
+    if (!currentSession) {
+        return;
+    }
+    if (!confirm("End the session? Patrons won't be able to request songs anymore.")) {
+        return;
+    }
+    showError("");
+    callApi("POST", "/sessions/" + currentSession.session_id + "/end").then(function (result) {
+        if (result.ok) {
+            currentSession = null;
+            showSession();
+        } else {
+            showError(errorText(result));
+        }
+    });
+}
+
+document.getElementById("venue-id").textContent = VENUE_ID;
+loadSession();
+
+// check the queue again every 10 seconds so new requests show up
+setInterval(loadQueue, 10000);

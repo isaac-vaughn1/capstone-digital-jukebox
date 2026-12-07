@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Jukebox - Payment</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- header -->
+    <div class="header">
+        <h1>&#9835; Digital Jukebox</h1>
+    </div>
+
+    <!-- nav bar -->
+    <div class="nav">
+        <a href="index.html">Home</a>
+        <a href="join.html">Join a Session</a>
+        <a href="search.html">Request a Song</a>
+        <a href="queue.html">Queue</a>
+        <a href="venue.html">Venue Dashboard</a>
+        <a href="settings.html">Venue Settings</a>
+        <a href="login.html">Login</a>
+    </div>
+
+    <div class="container">
+
+        <div class="box">
+            <h2>Pay for Your Song</h2>
+            <p>This venue is in paid mode, so each song request costs a little bit.</p>
+
+            <!-- song being paid for -->
+            <h3>Song</h3>
+            <!-- im waitting on back end -->
+            <!-- the song the patron picked on the search page -->
+            <div class="waiting">waiting for back end to be coded</div>
+
+            <!-- price -->
+            <h3>Price</h3>
+            <!-- im waitting on back end -->
+            <!-- venue_settings.song_price_cents (its in CENTS, divide by 100 to show dollars: 150 -> $1.50) -->
+            <div class="waiting">waiting for back end to be coded</div>
+
+            <!-- payment -->
+            <h3>Payment</h3>
+            <!-- im waitting on back end -->
+            <!-- add_paid_request(queue_id, song_id, patron_id, amount_cents) makes the queue item (status
+                 'awaiting_payment') and the payment row, then record_payment_result() approves/declines it.
+                 no endpoint yet. we dont have a payment provider picked yet so there is no card form here -->
+            <div class="waiting">waiting for back end to be coded</div>
+
+            <button type="button">Pay &amp; Add to Queue</button>
+            <a class="button button-gray" href="search.html">Cancel</a>
+
+            <p class="note">If your song gets removed before it plays you'll get a refund.</p>
+        </div>
+
+        <div class="box">
+            <h2>Payment Status</h2>
+
+            <!-- im waitting on back end -->
+            <!-- payments.status can be: pending, completed, declined, failed,
+                 under_review, refunded, settled -->
+            <div class="waiting">waiting for back end to be coded</div>
+        </div>
+
+    </div>
+
+    <div class="footer">
+        Digital Jukebox - Capstone Project
+    </div>
+
+</body>
+</html>

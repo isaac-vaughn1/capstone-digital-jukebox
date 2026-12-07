@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Jukebox - Venue Settings</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- header -->
+    <div class="header">
+        <h1>&#9835; Digital Jukebox</h1>
+    </div>
+
+    <!-- nav bar -->
+    <div class="nav">
+        <a href="index.html">Home</a>
+        <a href="join.html">Join a Session</a>
+        <a href="search.html">Request a Song</a>
+        <a href="queue.html">Queue</a>
+        <a href="venue.html">Venue Dashboard</a>
+        <a href="settings.html">Venue Settings</a>
+        <a href="login.html">Login</a>
+    </div>
+
+    <div class="container">
+
+        <div class="box">
+            <h2>Venue Settings</h2>
+
+            <!-- im waitting on back end -->
+            <!-- load the current settings into this form and save them when you hit Save.
+                 the back end has get_settings(venue_id) and update_settings(venue_id, ...) in
+                 queries/venues.py but no endpoint for them yet.
+                 every input "name" below matches a column in the venue_settings table -->
+            <div class="waiting">waiting for back end to be coded</div>
+
+            <form id="settings-form" action="#" method="post">
+
+                <h3>Payments</h3>
+                <!-- venue_settings.paid_mode (0 or 1, default 0) -->
+                <label class="checkbox-label">
+                    <input type="checkbox" name="paid_mode"> Paid mode (patrons pay to request songs)
+                </label>
+
+                <!-- venue_settings.song_price_cents. the db stores CENTS but people type dollars here,
+                     so multiply by 100 before sending it (1.50 -> 150) -->
+                <label for="song_price">Price per song ($)</label>
+                <input type="number" id="song_price" name="song_price" min="0" step="0.25" placeholder="0.00">
+
+                <h3>Queue Rules</h3>
+                <!-- venue_settings.queue_limit (default 50) -->
+                <label for="queue_limit">Max songs in the queue</label>
+                <input type="number" id="queue_limit" name="queue_limit" min="1" placeholder="50">
+
+                <!-- venue_settings.repeat_cooldown_minutes (default 60) -->
+                <label for="repeat_cooldown_minutes">Repeat cooldown (minutes before the same song can play again)</label>
+                <input type="number" id="repeat_cooldown_minutes" name="repeat_cooldown_minutes" min="0" placeholder="60">
+
+                <!-- venue_settings.explicit_allowed (0 or 1, default 1) -->
+                <label class="checkbox-label">
+                    <input type="checkbox" name="explicit_allowed" checked> Allow explicit songs
+                </label>
+
+                <h3>Allowed Genres</h3>
+                <p class="note">If you don't check any, every genre is allowed.</p>
+                <!-- im waitting on back end -->
+                <!-- saved with set_allowed_genres(venue_id, genres) into the venue_allowed_genres table.
+                     the real genre list should come from Spotify, these are just placeholders -->
+                <div class="waiting">waiting for back end to be coded</div>
+                <label class="checkbox-label"><input type="checkbox" name="genres" value="rock"> Rock</label>
+                <label class="checkbox-label"><input type="checkbox" name="genres" value="pop"> Pop</label>
+                <label class="checkbox-label"><input type="checkbox" name="genres" value="country"> Country</label>
+                <label class="checkbox-label"><input type="checkbox" name="genres" value="hip hop"> Hip Hop</label>
+                <label class="checkbox-label"><input type="checkbox" name="genres" value="other"> Other</label>
+
+                <!-- venue_settings.allow_untagged_songs (0 or 1, default 1) - songs spotify has no genre for -->
+                <label class="checkbox-label">
+                    <input type="checkbox" name="allow_untagged_songs" checked> Allow songs that don't have a genre
+                </label>
+
+                <h3>Default Playlist</h3>
+                <p class="note">This plays when nobody has requested anything (ambient mode).</p>
+                <!-- im waitting on back end -->
+                <!-- venue_settings.ambient_playlist_id. options come from list_playlists() (playlist_id + name) -->
+                <div class="waiting">waiting for back end to be coded</div>
+                <label for="ambient_playlist_id">Playlist</label>
+                <select id="ambient_playlist_id" name="ambient_playlist_id">
+                    <option value="">(none)</option>
+                </select>
+
+                <br>
+                <button type="submit">Save Settings</button>
+            </form>
+        </div>
+
+    </div>
+
+    <div class="footer">
+        Digital Jukebox - Capstone Project
+    </div>
+
+</body>
+</html>

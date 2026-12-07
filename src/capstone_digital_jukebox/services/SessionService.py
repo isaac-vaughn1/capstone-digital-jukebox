@@ -1,12 +1,9 @@
-from capstone_digital_jukebox.models.Session import Session
+from capstone_digital_jukebox.models.Session import Session, SessionNotFoundError, SessionAlreadyExistsError, SessionAlreadyEndedError
 from capstone_digital_jukebox.repositories.SessionRepository import SessionRepository
 
-class SessionAlreadyExistsError(Exception):
+class VenueNotReadyError(Exception):
     pass
-class SessionNotFoundError(Exception):
-    pass
-class SessionAlreadyEndedError(Exception):
-    pass
+
 
 class SessionService:
     def __init__(self, repo: SessionRepository):
