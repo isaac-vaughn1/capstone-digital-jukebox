@@ -1,11 +1,8 @@
 // api.js - stuff every page uses to talk to the back end
 
-// the back end doesnt have CORS turned on yet so the browser cant call
-// http://127.0.0.1:8000 directly from these pages. for now the pages go through
-// a local preview server that forwards /api/... to the back end.
-// im waitting on back end
-// once they add CORS this can probably just be "http://127.0.0.1:8000"
-var API_URL = "/api";
+// where the back end lives 
+// the back end has CORS enabled in main.py so the pages can call it directly
+var API_URL = "http://127.0.0.1:8000";
 
 // turns seconds (181.0) into "3:01"
 function formatDuration(seconds) {
