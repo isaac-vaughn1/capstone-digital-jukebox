@@ -6,7 +6,8 @@ Row = sqlite3.Row
 
 
 _ITEM_WITH_SONG = (
-    "select qi.*, s.title, s.artist, s.album, s.duration_seconds, s.album_art_url, s.is_explicit "
+    "select qi.*, (select session_id from queues where queue_id = qi.queue_id) as session_id, "
+    "s.title, s.artist, s.album, s.duration_seconds, s.album_art_url, s.is_explicit "
     "from queue_items qi join songs s on s.song_id = qi.song_id ")
 
 
@@ -75,7 +76,7 @@ def _set_session_status(db, queue_id: int) -> None:
 def add_queue_item(db, queue_id: int, song_id: str, patron_id: int | None) -> int:
     """
     Put an accepted request at the end of the queue and return its queue_item_id. 
-    Starts it right away if nothing is playing
+    It waits in line until the queue service starts it
 
     Args:
         db (sqlite connection): The open db connection
@@ -91,8 +92,6 @@ def add_queue_item(db, queue_id: int, song_id: str, patron_id: int | None) -> in
         item_id = db.execute(
             "insert into queue_items (queue_id, song_id, patron_id, status, position) values (?, ?, ?, 'queued', ?)",
             (queue_id, song_id, patron_id, _next_position(db, queue_id))).lastrowid
-
-        start_if_idle(db, queue_id)
 
     return item_id
 
@@ -122,6 +121,51 @@ def live_queue(db, session_id: int) -> list[Row]:
     """
 
     return db.execute("select * from v_live_queue where session_id = ?", (session_id,)).fetchall()
+
+
+def list_session_items(db, queue_id: int) -> list[Row]:
+    """
+    Every song ever added to this queue with its details
+
+    Args:
+        db (sqlite connection): The open db connection
+        queue_id: The session's queue
+    """
+
+    return db.execute(_ITEM_WITH_SONG + "where qi.queue_id = ? order by qi.added_at, qi.queue_item_id",
+                      (queue_id,)).fetchall()
+
+
+def set_item_status(db, queue_item_id: int, status: str) -> None:
+    """
+    Mark a song as playing, played, or skipped; waiting songs are renumbered and the session
+    status is kept in sync.
+
+    Args:
+        db (sqlite connection): The open db connection
+        queue_item_id: The song to update
+        status: 'playing', 'played' or 'skipped'
+    """
+
+    if status not in ("playing", "played", "skipped"):
+        raise ValueError("status must be 'playing', 'played' or 'skipped'")
+
+    with transaction(db):
+        row = db.execute("select queue_id from queue_items where queue_item_id = ?", (queue_item_id,)).fetchone()
+
+        if row is None:
+            return
+
+        if status == "playing":
+            db.execute("update queue_items set status = 'playing', position = null, played_at = datetime('now') "
+                       "where queue_item_id = ?", (queue_item_id,))
+        else:
+            db.execute("update queue_items set status = ? where queue_item_id = ?", (status, queue_item_id))
+            db.execute("update payments set status = ? where queue_item_id = ? and status = 'completed'",
+                       ("settled" if status == "played" else "under_review", queue_item_id))
+
+        _renumber(db, row["queue_id"])
+        _set_session_status(db, row["queue_id"])
 
 
 def get_queue_item(db, queue_item_id: int) -> Row | None:

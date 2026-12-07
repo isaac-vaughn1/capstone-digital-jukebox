@@ -13,9 +13,9 @@ def test_song_search_success():
         assert "song_id" in song
         assert "title" in song
         assert "artist" in song
-        assert "duration" in song
+        assert "duration_seconds" in song
         assert "is_explicit" in song
-        assert "genre" in song
+        assert "genres" in song
 
 def test_song_search_no_results():
     response = client.get("/songs?q=nonexistent")
@@ -47,8 +47,8 @@ def test_get_song_success():
     assert data["song_id"] == "fake-1"
     assert data["title"] == "Fake Song 1"
     assert data["artist"] == "Fake Artist 1"
-    assert data["genre"] == "Fake Genre"
-    assert data["duration"] == 181.0
+    assert data["genres"] == ["fake genre"]
+    assert data["duration_seconds"] == 181
     assert data["is_explicit"] is False     
 
 def test_get_song_not_found():

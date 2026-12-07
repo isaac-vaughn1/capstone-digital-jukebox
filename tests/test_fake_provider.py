@@ -9,8 +9,8 @@ def test_get_song():
     assert song.song_id == "fake-1"
     assert song.title == "Fake Song 1"
     assert song.artist == "Fake Artist 1"
-    assert song.genre == "Fake Genre"
-    assert song.duration == 181.0
+    assert song.genres == ["fake genre"]
+    assert song.duration_seconds == 181
     assert song.is_explicit is False
 
 def test_get_song_not_found():

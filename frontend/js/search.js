@@ -59,8 +59,8 @@ function runSearch(query) {
             row.innerHTML =
                 "<td>" + escapeHtml(song.title) + explicit + "</td>" +
                 "<td>" + escapeHtml(song.artist) + "</td>" +
-                "<td>" + escapeHtml(song.genre) + "</td>" +
-                "<td>" + formatDuration(song.duration) + "</td>" +
+                "<td>" + escapeHtml(song.genres.join(", ")) + "</td>" +
+                "<td>" + formatDuration(song.duration_seconds) + "</td>" +
                 "<td><button type=\"button\" class=\"small-button\" data-song-id=\"" + escapeHtml(song.song_id) + "\">Request</button></td>";
 
             row.querySelector("button").onclick = function () {

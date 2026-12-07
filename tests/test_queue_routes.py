@@ -1,11 +1,3 @@
-import pytest
-from pytest import raises
-from capstone_digital_jukebox import dependencies
-from capstone_digital_jukebox.repositories.QueueRepository import InMemoryQueueRepository
-
-@pytest.fixture(autouse=True)
-def fresh_queue_repo(monkeypatch):
-    monkeypatch.setattr(dependencies, "queue_repo", InMemoryQueueRepository())
 
 def test_add_song_to_queue_success(client, venue_id):
     response = client.post(f"/venues/{venue_id}/session")
@@ -93,7 +85,7 @@ def test_add_song_to_ended_session(client, venue_id):
     data = add_song_response.json()
     assert data["detail"] == "Session has already ended"
 
-def test_get_queue_for_ended_session(client, venue_id):
+def test_ended_session_queue_is_empty(client, venue_id):
     response = client.post(f"/venues/{venue_id}/session")
     session_id = response.json()["session_id"]
 
@@ -103,9 +95,7 @@ def test_get_queue_for_ended_session(client, venue_id):
 
     get_queue_response = client.get(f"/sessions/{session_id}/queue")
     assert get_queue_response.status_code == 200
-    data = get_queue_response.json()
-    assert isinstance(data, list)
-    assert len(data) == 1
+    assert get_queue_response.json() == []
 
 def test_add_song_no_body(client, venue_id):
     response = client.post(f"/venues/{venue_id}/session")

@@ -7,12 +7,13 @@ class FakeProvider(ProviderInterface):
         self.songs = []
         for i in range(5):
             self.songs.append(Song(
-                id=f"fake-{i}",
+                song_id=f"fake-{i}",
                 title=f"Fake Song {i}",
                 artist=f"Fake Artist {i % 2}",
-                genre="Fake Genre",
-                duration=180.0 + i, #seconds
-                is_explicit= i % 2 == 0
+                album=f"Fake Album {i}",
+                duration_seconds=180 + i,
+                is_explicit=i % 2 == 0,
+                genres=["fake genre"]
             ))
 
     def get_song(self, song_id: str) -> Song | None:

@@ -1,6 +1,5 @@
 from capstone_digital_jukebox.models.Song import Song
 from enum import Enum
-from uuid import uuid4
 from datetime import datetime, timezone
 
 class QueueEmptyError(Exception):
@@ -24,9 +23,11 @@ class QueueItemStatus(Enum):
 
 
 class QueueItem:
-    def __init__(self, song: Song, session_id: int, status: QueueItemStatus = QueueItemStatus.REQUESTED):
-        self.item_id = str(uuid4())
+    def __init__(self, song: Song, session_id: int, status: QueueItemStatus = QueueItemStatus.REQUESTED,
+                 item_id: int | None = None, patron_id: int | None = None, added_at: datetime | None = None):
+        self.item_id = item_id
         self.song = song
         self.session_id = session_id
         self.status = status
-        self.added_at = datetime.now(timezone.utc)  # Store the timestamp in UTC
+        self.patron_id = patron_id  # who requested it, None until guests can join
+        self.added_at = added_at or datetime.now(timezone.utc)  # Store the timestamp in UTC
