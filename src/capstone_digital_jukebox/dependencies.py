@@ -1,4 +1,11 @@
-from fastapi import Depends
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from capstone_digital_jukebox.auth import read_token
+from capstone_digital_jukebox.models.User import User
+from capstone_digital_jukebox.repositories.SqliteUserRepository import SqliteUserRepository
+from capstone_digital_jukebox.repositories.SqliteVenueRepository import SqliteVenueRepository
+from capstone_digital_jukebox.services.AuthService import AuthService
+from capstone_digital_jukebox.services.VenueService import VenueService
 from capstone_digital_jukebox.db import get_db
 from capstone_digital_jukebox.repositories.SqliteSessionRepository import SqliteSessionRepository
 from capstone_digital_jukebox.repositories.SqliteQueueRepository import SqliteQueueRepository
@@ -17,3 +24,36 @@ def get_session_service(db = Depends(get_db)) -> SessionService:
 
 def get_queue_service(db = Depends(get_db)) -> QueueService:
     return QueueService(SqliteQueueRepository(db), SqliteSessionRepository(db), music_provider)
+
+def get_auth_service(db = Depends(get_db)) -> AuthService:
+    return AuthService(SqliteUserRepository(db), SqliteVenueRepository(db))
+
+def get_venue_service(db = Depends(get_db)) -> VenueService:
+    return VenueService(SqliteVenueRepository(db))
+
+
+bearer = HTTPBearer(auto_error=False)
+
+def get_current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer),
+                     db = Depends(get_db)) -> User | None:
+    """The logged in user, or None for guests"""
+    if creds is None:
+        return None
+    user_id = read_token(creds.credentials)
+    if user_id is None:
+        return None
+    return SqliteUserRepository(db).get(user_id)  # None if the account got deleted
+
+def require_user(user: User | None = Depends(get_current_user)) -> User:
+    if user is None:
+        raise HTTPException(status_code=401, detail="You need to log in",
+                            headers={"WWW-Authenticate": "Bearer"})
+    return user
+
+def require_role(*roles: str):
+    """Use like Depends(require_role("owner", "admin"))"""
+    def check(user: User = Depends(require_user)) -> User:
+        if user.role not in roles:
+            raise HTTPException(status_code=403, detail="You don't have permission to do that")
+        return user
+    return check
