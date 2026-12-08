@@ -111,3 +111,25 @@ def test_save_to_ended_session_raises(db, session_id):
 
     with pytest.raises(SessionAlreadyEndedError):
         SqliteQueueRepository(db).save(_item(session_id))
+
+def test_remove_is_saved_in_the_db(db, session_id, service):
+    for song_id in ["fake-1", "fake-2", "fake-3"]:
+        service.add_to_queue(session_id, song_id)
+    first = service.get_queue_for_session(session_id)[0]
+
+    service.remove_item(session_id, first.item_id)
+
+    assert [i.song.song_id for i in service.get_queue_for_session(session_id)] == ["fake-2", "fake-3"]
+    assert SqliteQueueRepository(db).get(first.item_id).status == QueueItemStatus.REMOVED
+
+
+def test_move_is_saved_in_the_db(db, session_id, service):
+    for song_id in ["fake-1", "fake-2", "fake-3"]:
+        service.add_to_queue(session_id, song_id)
+    last = service.get_queue_for_session(session_id)[-1]
+
+    service.move_item(session_id, last.item_id, 1)
+
+    queue = service.get_queue_for_session(session_id)
+    assert [i.song.song_id for i in queue] == ["fake-3", "fake-1", "fake-2"]
+    assert [i.position for i in queue] == [1, 2, 3]

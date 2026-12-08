@@ -41,7 +41,7 @@ class SqliteQueueRepository(QueueRepository):
     def _to_item(self, row) -> QueueItem:
         return QueueItem(song=_to_song(songs.get_song(self.db, row["song_id"])), session_id=row["session_id"],
                          status=QueueItemStatus(row["status"]), item_id=row["queue_item_id"],
-                         patron_id=row["patron_id"], added_at=_utc(row["added_at"]))
+                         patron_id=row["patron_id"], added_at=_utc(row["added_at"]), position=row["position"])
 
     def get(self, item_id):
         row = queue.get_queue_item(self.db, item_id)
@@ -57,9 +57,12 @@ class SqliteQueueRepository(QueueRepository):
         return [self._to_item(row) for row in queue.list_session_items(self.db, queue_id)]
 
     def save(self, item):
-        # Already saved, so the service changed its status (playing, played or skipped)
+        # Already saved, so the service changed its status
         if item.item_id is not None:
-            queue.set_item_status(self.db, item.item_id, item.status.value)
+            if item.status == QueueItemStatus.REMOVED:
+                queue.remove_item(self.db, item.item_id)  # also refunds a paid request and renumbers
+            else:
+                queue.set_item_status(self.db, item.item_id, item.status.value)
 
             return
 
@@ -80,6 +83,10 @@ class SqliteQueueRepository(QueueRepository):
         row = queue.get_queue_item(self.db, item.item_id)
         item.status = QueueItemStatus(row["status"])
         item.added_at = _utc(row["added_at"])
+        item.position = row["position"]
+
+    def move(self, item_id, new_position):
+        queue.reorder_item(self.db, item_id, new_position)
 
     def delete(self, item_id):
         raise NotImplementedError("removing songs isn't hooked up yet")

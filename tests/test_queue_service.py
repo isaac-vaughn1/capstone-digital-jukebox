@@ -3,7 +3,7 @@ from capstone_digital_jukebox.services.QueueService import QueueService
 from capstone_digital_jukebox.services.SessionService import SessionService
 from capstone_digital_jukebox.repositories.QueueRepository import InMemoryQueueRepository
 from capstone_digital_jukebox.repositories.SessionRepository import InMemorySessionRepository
-from capstone_digital_jukebox.models.QueueItem import QueueItemStatus, QueueEmptyError, PlayerBusyError, NothingPlayingError
+from capstone_digital_jukebox.models.QueueItem import QueueItemStatus, QueueEmptyError, PlayerBusyError, NothingPlayingError, QueueItemNotFoundError, ItemNotWaitingError
 from capstone_digital_jukebox.models.Song import SongNotFoundError
 from capstone_digital_jukebox.providers.FakeProvider import FakeProvider
 from capstone_digital_jukebox.models.Session import SessionNotFoundError, SessionAlreadyEndedError
@@ -474,3 +474,64 @@ def test_multiple_sessions_playback_independently():
     # Assertions
     assert playing_item1.song.song_id == "fake-1"
     assert playing_item2.song.song_id == "fake-2"
+
+def _queue_with_three_songs():
+    session_repo = InMemorySessionRepository()
+    queue_service = QueueService(InMemoryQueueRepository(), session_repo, FakeProvider())
+    session_service = SessionService(session_repo)
+    session = session_service.start_session(1)
+    items = [queue_service.add_to_queue(session.session_id, s) for s in ["fake-1", "fake-2", "fake-3"]]
+    return queue_service, session_service, session, items
+
+def _song_ids(queue_service, session_id):
+    return [item.song.song_id for item in queue_service.get_queue_for_session(session_id)]
+
+def test_remove_item_takes_it_out_of_the_queue():
+    queue_service, _, session, items = _queue_with_three_songs()
+    removed = queue_service.remove_item(session.session_id, items[1].item_id)
+    assert removed.status == QueueItemStatus.REMOVED
+    assert _song_ids(queue_service, session.session_id) == ["fake-1", "fake-3"]
+
+def test_remove_item_twice_raises():
+    queue_service, _, session, items = _queue_with_three_songs()
+    queue_service.remove_item(session.session_id, items[0].item_id)
+    with pytest.raises(ItemNotWaitingError):
+        queue_service.remove_item(session.session_id, items[0].item_id)
+
+def test_remove_playing_song_raises():
+    queue_service, _, session, items = _queue_with_three_songs()
+    queue_service.start_next_song(session.session_id)
+    with pytest.raises(ItemNotWaitingError):
+        queue_service.remove_item(session.session_id, items[0].item_id)
+
+def test_remove_unknown_item_raises():
+    queue_service, _, session, _ = _queue_with_three_songs()
+    with pytest.raises(QueueItemNotFoundError):
+        queue_service.remove_item(session.session_id, 9999)
+
+def test_remove_item_from_another_session_raises():
+    queue_service, session_service, session, items = _queue_with_three_songs()
+    other = session_service.start_session(2)
+    with pytest.raises(QueueItemNotFoundError):
+        queue_service.remove_item(other.session_id, items[0].item_id)
+
+def test_remove_item_in_ended_session_raises():
+    queue_service, session_service, session, items = _queue_with_three_songs()
+    session_service.end_session(session.session_id)
+    with pytest.raises(SessionAlreadyEndedError):
+        queue_service.remove_item(session.session_id, items[0].item_id)
+
+def test_move_item_to_front():
+    queue_service, _, session, items = _queue_with_three_songs()
+    queue_service.move_item(session.session_id, items[2].item_id, 1)
+    assert _song_ids(queue_service, session.session_id) == ["fake-3", "fake-1", "fake-2"]
+
+def test_move_item_past_the_end_goes_last():
+    queue_service, _, session, items = _queue_with_three_songs()
+    queue_service.move_item(session.session_id, items[0].item_id, 99)
+    assert _song_ids(queue_service, session.session_id) == ["fake-2", "fake-3", "fake-1"]
+
+def test_next_song_follows_new_order():
+    queue_service, _, session, items = _queue_with_three_songs()
+    queue_service.move_item(session.session_id, items[2].item_id, 1)
+    assert queue_service.start_next_song(session.session_id).song.song_id == "fake-3"

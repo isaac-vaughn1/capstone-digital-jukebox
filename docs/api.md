@@ -43,6 +43,8 @@ Viewing a session, searching songs and adding to the queue don't need a login (g
 | `GET /admin/venues/pending` | List venues waiting for approval (admin) |
 | `POST /admin/venues/{venue_id}/approve` | Approve a venue (admin) |
 | `POST /admin/venues/{venue_id}/reject` | Reject a venue (admin) |
+| `DELETE /sessions/{session_id}/queue/{item_id}` | Remove a waiting song (owner) |
+| `PATCH /sessions/{session_id}/queue/{item_id}` | Move a waiting song (owner) |
 
 ## Errors
 
@@ -202,6 +204,7 @@ Each session has its own queue. The same song can be in a queue more than once, 
     "genres": ["fake genre"]
   },
   "status": "queued",
+  "position": 1,
   "added_at": "2026-12-06T22:35:11Z"
 }
 ```
@@ -211,8 +214,9 @@ Each session has its own queue. The same song can be in a queue more than once, 
 | `item_id` | integer | Identifies this entry, not the song. Assigned by the database |
 | `session_id` | integer | The session the item belongs to |
 | `song` | object | A song object, as described under Songs |
-| `status` | string | `queued` for everything the API returns today |
-| `added_at` | string | UTC timestamp. Items are listed oldest first |
+| `status` | string | `queued` while waiting, `removed` after an owner removes it |
+| `position` | integer or null | Place in line, 1 = next. `null` once it stops waiting |
+| `added_at` | string | UTC timestamp |
 
 ### Add a song to the queue
 
@@ -238,7 +242,7 @@ Use a `song_id` from `GET /songs?q=...`.
 
 `GET /sessions/{session_id}/queue`
 
-Returns only items with status `queued`, oldest first.
+Returns only items with status `queued`, in line order (`position`).
 
 | Status | Meaning | Body |
 |---|---|---|
@@ -247,6 +251,40 @@ Returns only items with status `queued`, oldest first.
 | 422 | `session_id` is not an integer | Validation error, as shown under Errors |
 
 An ended session's queue can still be viewed, but it's empty. Ending a session removes the waiting songs. Songs cannot be added to it.
+
+### Remove a song from the queue
+
+`DELETE /sessions/{session_id}/queue/{item_id}`. Needs the venue's owner (or an admin) logged in.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Song removed | Queue item object with `status: "removed"` |
+| 401 / 403 | Not logged in / not this venue's owner | See Logging in |
+| 404 | No session has this ID | `{ "detail": "Session not found" }` |
+| 404 | No item with this ID in this session | `{ "detail": "Queue item not found" }` |
+| 409 | The session has ended | `{ "detail": "Session has already ended" }` |
+| 409 | The song is playing, played or already removed | `{ "detail": "That song isn't waiting in the queue" }` |
+
+If the request was paid for, the payment is refunded.
+
+### Move a song in the queue
+
+`PATCH /sessions/{session_id}/queue/{item_id}`. Needs the venue's owner (or an admin) logged in.
+
+Request body:
+
+```json
+{ "position": 1 }
+```
+
+1 moves it to the front. A number past the end moves it to the back.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Song moved | The whole queue in its new order (list of queue item objects) |
+| 422 | `position` is missing or less than 1 | Validation error, as shown under Errors |
+
+The other statuses are the same as for removing a song.
 
 ## Health check
 

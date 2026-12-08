@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from capstone_digital_jukebox.models.QueueItem import QueueItemStatus
 from capstone_digital_jukebox.schemas.SongSchema import SongResponse
 from datetime import datetime
@@ -13,3 +13,7 @@ class QueueItemResponse(BaseModel):
     song: SongResponse
     status: QueueItemStatus
     added_at: datetime
+    position: int | None = None
+
+class MoveItemRequest(BaseModel):
+    position: int = Field(ge=1)

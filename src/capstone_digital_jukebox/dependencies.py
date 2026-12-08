@@ -13,6 +13,7 @@ from capstone_digital_jukebox.services.SessionService import SessionService
 from capstone_digital_jukebox.services.QueueService import QueueService
 from capstone_digital_jukebox.providers.ProviderInterface import ProviderInterface
 from capstone_digital_jukebox.providers.FakeProvider import FakeProvider
+from capstone_digital_jukebox.models.Venue import NotVenueOwnerError
 
 music_provider = FakeProvider()
 
@@ -57,3 +58,13 @@ def require_role(*roles: str):
             raise HTTPException(status_code=403, detail="You don't have permission to do that")
         return user
     return check
+
+def require_session_manager(session_id: int,
+                            user: User = Depends(require_role("owner", "admin")),
+                            venue_service: VenueService = Depends(get_venue_service)) -> User:
+    """The logged in owner of this session's venue (or an admin)"""
+    try:
+        venue_service.check_can_manage_session(user, session_id)
+    except NotVenueOwnerError:
+        raise HTTPException(status_code=403, detail="You can only manage your own venue")
+    return user
