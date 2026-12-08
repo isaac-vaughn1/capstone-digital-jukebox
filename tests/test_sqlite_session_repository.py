@@ -32,3 +32,14 @@ def test_unapproved_venue_raises(db):
 
     with pytest.raises(VenueNotReadyError):
         repo.save(Session(pending_id, active=True))
+
+def test_find_by_code(db, venue_id):
+    repo = SqliteSessionRepository(db)
+    session = Session(venue_id, active=True)
+    repo.save(session)
+
+    found = repo.find_by_code(session.qr_code)
+
+    assert found.session_id == session.session_id
+    assert found.venue_name == "Test Bar"
+    assert repo.find_by_code("ZZZZZZ") is None

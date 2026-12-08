@@ -23,6 +23,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 app.include_router(queue_router)
 app.include_router(auth_router)
 app.include_router(admin_router)
+app.include_router(patron_router)
 
 @app.get("/health")
 async def health_check():
