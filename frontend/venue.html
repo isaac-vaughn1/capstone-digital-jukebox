@@ -6,7 +6,7 @@
     <title>Digital Jukebox - Venue Dashboard</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body data-roles="owner">
 
     <!-- header -->
     <div class="header">
@@ -14,15 +14,7 @@
     </div>
 
     <!-- nav bar -->
-    <div class="nav">
-        <a href="index.html">Home</a>
-        <a href="join.html">Join a Session</a>
-        <a href="search.html">Request a Song</a>
-        <a href="queue.html">Queue</a>
-        <a href="venue.html">Venue Dashboard</a>
-        <a href="settings.html">Venue Settings</a>
-        <a href="login.html">Login</a>
-    </div>
+    <div class="nav"></div>
 
     <div class="container">
 
@@ -43,10 +35,7 @@
             <div class="box">
                 <h2>Session</h2>
 
-                <!-- im waitting on back end -->
-                <!-- there is no login yet so we dont know which venue the staff member works at.
-                     using the demo venue (id 1) for now, see VENUE_ID in js/venue.js -->
-                <p>Venue ID: <b id="venue-id">1</b></p>
+                <p>Venue: <b id="venue-id">Loading...</b></p>
 
                 <!-- filled in by js/venue.js using GET /venues/{venue_id}/session -->
                 <p id="session-status">Loading...</p>
@@ -201,6 +190,7 @@
     </div>
 
     <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
     <script src="js/venue.js"></script>
 </body>
 </html>

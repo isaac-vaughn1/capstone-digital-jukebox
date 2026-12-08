@@ -18,9 +18,16 @@ function formatDuration(seconds) {
 // body is optional, if you pass an object it gets sent as JSON
 // gives back { ok: true/false, status: 200, data: {...} }
 function callApi(method, path, body) {
-    var options = { method: method };
+    var options = { method: method, headers: {} };
+
+    // if someone is logged in send their token so the backend knows who they are
+    var token = localStorage.getItem("authToken");
+    if (token) {
+        options.headers["Authorization"] = "Bearer " + token;
+    }
+
     if (body) {
-        options.headers = { "Content-Type": "application/json" };
+        options.headers["Content-Type"] = "application/json";
         options.body = JSON.stringify(body);
     }
 
@@ -40,6 +47,10 @@ function callApi(method, path, body) {
 function errorText(result) {
     if (result.data && typeof result.data.detail === "string") {
         return result.data.detail;
+    }
+    // 422 errors come back as a list, ex: [{ "msg": "venue_name is required..." }]
+    if (result.data && Array.isArray(result.data.detail) && result.data.detail.length > 0) {
+        return result.data.detail[0].msg;
     }
     return "Something went wrong (error " + result.status + ")";
 }

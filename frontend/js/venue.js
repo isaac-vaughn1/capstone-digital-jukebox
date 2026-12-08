@@ -1,8 +1,7 @@
 // venue.js - venue dashboard (start / end session)
 
-// im waitting on back end
-// no login yet, so just use the demo venue the db seeds (Demo Bar = venue 1)
-var VENUE_ID = 1;
+// the logged in owner's venue, filled in by startDashboard() at the bottom
+var VENUE_ID = null;
 
 // the session we are showing right now (null if there isnt one)
 var currentSession = null;
@@ -139,8 +138,32 @@ function endSession() {
     });
 }
 
-document.getElementById("venue-id").textContent = VENUE_ID;
-loadSession();
+function startDashboard() {
+    var venue = getMyVenue();
+    if (!getUser()) {
+        return; // auth.js already sent them to login
+    }
+    if (!venue) {
+        showError("Your account doesn't have a venue.");
+        return;
+    }
 
-// check the queue again every 10 seconds so new requests show up
-setInterval(loadQueue, 10000);
+    VENUE_ID = venue.venue_id;
+    document.getElementById("venue-id").textContent = venue.name + " (#" + venue.venue_id + ")";
+
+    if (venue.status === "pending_verification" || venue.status === "rejected") {
+        document.getElementById("session-status").innerHTML = venue.status === "rejected"
+            ? "Status: <b class=\"error-text\">Rejected</b> (an admin turned this venue down)"
+            : "Status: <b>Waiting for approval</b> (an admin has to approve your venue first)";
+        document.getElementById("start-button").disabled = true;
+        document.getElementById("end-button").disabled = true;
+        return;
+    }
+
+    loadSession();
+    // check the queue again every 10 seconds so new requests show up
+    setInterval(loadQueue, 10000);
+}
+
+// ask the back end first so a venue that just got approved shows as approved
+refreshUser().then(startDashboard);

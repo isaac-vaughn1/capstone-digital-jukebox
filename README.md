@@ -10,6 +10,8 @@ You need [uv](https://docs.astral.sh/uv/). It installs the right Python version 
 uv sync
 ```
 
+Copy `.env.example` to `.env` and fill it in. `JUKEBOX_SECRET_KEY` signs login tokens; make one with `uv run python -c "import secrets; print(secrets.token_hex(32))"`
+
 ## Run the tests
 
 ```powershell
@@ -46,7 +48,9 @@ Demo data (every password is `password`):
 | demo_owner | owner | owns **Demo Bar** (venue_id `1`), already approved |
 | demo_fan | patron | |
 
-To try a session, start the server and call `POST /venues/1/session` in `/docs`, or use `venue.html` (see Run the frontend).
+Log in at `login.html` with any of these, or in `/docs` call `POST /auth/login`, click **Authorize** and paste the `token`.
+
+To try a session log in as `demo_owner`, then call `POST /venues/1/session` in `/docs`, or use `venue.html` (see Run the frontend).
 
 **Reset the database:** stop the server, delete `jukebox.db`, and start the server again. Do this after any change to `schema.sql`.
 

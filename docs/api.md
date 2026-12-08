@@ -12,6 +12,19 @@ Interactive docs are then available at `http://127.0.0.1:8000/docs`.
 
 Only requests that say they take a JSON body do so. Send it with the header `Content-Type: application/json`.
 
+## Logging in
+
+`POST /auth/login` (or `/auth/signup`) gives back a `token`. Send it on later requests as the header
+`Authorization: Bearer <token>`. Tokens last 12 hours. Logging out just means the frontend forgets the token.
+
+| Status | Meaning |
+|---|---|
+| 401 | No token, or it's expired / fake: `{ "detail": "You need to log in" }` |
+| 403 | Logged in but not allowed: `{ "detail": "You don't have permission to do that" }` or `"You can only manage your own venue"` |
+
+Who can do what: starting and ending a session needs the venue's owner (or an admin). `/admin/*` needs an admin.
+Viewing a session, searching songs and adding to the queue don't need a login (guests).
+
 ## Endpoints
 
 | Method and path | Purpose |
@@ -24,6 +37,12 @@ Only requests that say they take a JSON body do so. Send it with the header `Con
 | `POST /sessions/{session_id}/queue` | Add a song to a session's queue |
 | `GET /sessions/{session_id}/queue` | View a session's queue |
 | `GET /health` | Health check |
+| `POST /auth/signup` | Make a patron or owner account |
+| `POST /auth/login` | Log in and get a token |
+| `GET /auth/me` | Get the logged in user (and their venue, for owners) |
+| `GET /admin/venues/pending` | List venues waiting for approval (admin) |
+| `POST /admin/venues/{venue_id}/approve` | Approve a venue (admin) |
+| `POST /admin/venues/{venue_id}/reject` | Reject a venue (admin) |
 
 ## Errors
 
@@ -67,7 +86,7 @@ Every successful session request returns this shape:
 | `qr_code` | string | Random join token for the QR link |
 | `is_active` | boolean | `false` once the session has ended |
 
-The seeded demo venue has `venue_id` 1 and is already approved, so `POST /venues/1/session` works on a fresh database.
+The seeded demo venue has `venue_id` 1 and is already approved, so `POST /venues/1/session` works on a fresh database once you're logged in as `demo_owner`.
 
 ### Start a session
 
@@ -76,6 +95,8 @@ The seeded demo venue has `venue_id` 1 and is already approved, so `POST /venues
 | Status | Meaning | Body |
 |---|---|---|
 | 201 | Session started | Session object with `is_active: true` |
+| 401 | Not logged in | `{ "detail": "You need to log in" }` |
+| 403 | Logged in as a patron, or as an owner of a different venue | `{ "detail": "You don't have permission to do that" }` or `{ "detail": "You can only manage your own venue" }` |
 | 409 | The venue already has an active session | `{ "detail": "Session already exists for this venue" }` |
 | 409 | The venue isn't approved or doesn't exist | `{ "detail": "Venue must be approved before starting a session" }` |
 
@@ -95,6 +116,8 @@ The seeded demo venue has `venue_id` 1 and is already approved, so `POST /venues
 | Status | Meaning | Body |
 |---|---|---|
 | 200 | Session ended | Session object with `is_active: false` |
+| 401 | Not logged in | `{ "detail": "You need to log in" }` |
+| 403 | Logged in as a patron, or as an owner of a different venue | `{ "detail": "You don't have permission to do that" }` or `{ "detail": "You can only manage your own venue" }` |
 | 404 | No session has this ID | `{ "detail": "Session not found" }` |
 | 409 | The session has already ended | `{ "detail": "Session has already ended" }` |
 
@@ -233,5 +256,3 @@ An ended session's queue can still be viewed, but it's empty. Ending a session r
 
 - Sessions and queues are stored in the SQLite database and survive a server restart.
 - Songs come from a fake provider until Spotify is connected.
-- There is no login or permission check yet. Anyone can start or end any venue's session
-- CORS is not configured, so a browser app served from a different origin (including a different port) cannot call the API directly yet.
