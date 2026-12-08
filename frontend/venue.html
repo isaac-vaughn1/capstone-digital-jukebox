@@ -50,14 +50,12 @@
                 <h2>QR Code</h2>
                 <p>Put this up around the venue so people can join.</p>
 
-                <!-- the join code (qr_code) comes from the session -->
+                <!-- the join code (qr_code) comes from GET /venues/{venue_id}/session (only the owner gets it) -->
                 <p>Join code: <b id="qr-code">(start a session first)</b></p>
-                <p class="note">For now patrons join by typing the Venue ID on the Join page.</p>
-
-                <!-- im waitting on back end -->
-                <!-- the actual QR picture, and an endpoint that lets patrons join with the qr_code
-                     instead of the venue id (get_session_by_qr(qr_code) exists in queries/sessions.py) -->
-                <div class="waiting">waiting for back end to be coded</div>
+                <div id="qr-image"></div>
+                <p class="note">Link: <a id="join-link" target="_blank"></a></p>
+                <p class="note">For phones to scan this, open the dashboard with this computer's network address
+                    (ex: http://192.168.1.20:5500/venue.html), not 127.0.0.1.</p>
             </div>
 
         </div>
@@ -101,10 +99,7 @@
             <p id="manage-queue-action" class="note"></p>
 
             <!-- im waitting on back end -->
-            <!-- the up/down arrows need a reorder endpoint (reorder_item(queue_item_id, new_position) in queries/queue.py)
-                 and Remove needs a remove endpoint (remove_item(queue_item_id)). neither has an endpoint yet.
-                 "Requested By" needs a patron on each queue item, and "Paid?" needs payments
-                 (get_payment_for_item(queue_item_id)) -->
+            <!-- "Paid?" needs payments (get_payment_for_item(queue_item_id)) -->
             <div class="waiting">waiting for back end to be coded</div>
 
             <p class="note">Removing a paid song will refund the patron.</p>
@@ -116,25 +111,19 @@
             <div class="box">
                 <h2>Connected Patrons</h2>
 
-                <!-- im waitting on back end -->
-                <!-- list_connected_patrons(session_id) in queries/patrons.py, no endpoint yet.
-                     fields: patron_id, status ('guest' or 'logged_in'), connected_at.
-                     Block button uses the reason + length from the Blocked Patrons box -->
-                <div class="waiting">waiting for back end to be coded</div>
-
-                <table id="patrons-table">
-                    <tr>
-                        <th>Patron</th>       <!-- patron_id -->
-                        <th>Status</th>       <!-- status -->
-                        <th>Connected At</th> <!-- connected_at -->
-                        <th></th>
-                    </tr>
-                    <tr data-patron-id="1">
-                        <td>Guest #1</td>
-                        <td>guest</td>
-                        <td>--:--</td>
-                        <td><button type="button" class="small-button button-red">Block</button></td>
-                    </tr>
+                <!-- filled in by js/venue.js using GET /sessions/{session_id}/patrons. Block gets hooked up with bans -->
+                <p id="patrons-message">Start a session to see who's connected.</p>
+                <table id="patrons-table" style="display: none;">
+                    <thead>
+                        <tr>
+                            <th>Patron</th>
+                            <th>Status</th>
+                            <th>Connected At</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="patrons-body">
+                    </tbody>
                 </table>
             </div>
 
@@ -191,6 +180,7 @@
 
     <script src="js/api.js"></script>
     <script src="js/auth.js"></script>
+    <script src="js/qrcode.min.js"></script>
     <script src="js/venue.js"></script>
 </body>
 </html>

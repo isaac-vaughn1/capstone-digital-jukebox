@@ -1,6 +1,7 @@
 // queue.js - shows the queue for the session this patron joined
 
 var sessionId = localStorage.getItem("sessionId");
+var myPatronId = localStorage.getItem("patronId");
 
 // GET /sessions/{session_id}/queue
 function loadQueue() {
@@ -34,7 +35,7 @@ function loadQueue() {
 
         for (var i = 0; i < items.length; i++) {
             var item = items[i];
-            var who = isMyRequest(item.item_id) ? "<b>You</b>" : "Someone else";
+            var who = String(item.patron_id) === String(myPatronId) ? "<b>You</b>" : escapeHtml(item.requested_by || "The venue");
             var explicit = item.song.is_explicit ? " <span class=\"explicit-tag\">E</span>" : "";
 
             var row = document.createElement("tr");
