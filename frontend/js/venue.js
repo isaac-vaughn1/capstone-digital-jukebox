@@ -63,6 +63,9 @@ function loadQueue() {
 
             // im waitting on back end
             // Requested By and Paid? dont come back from the queue endpoint yet
+            var isFirst = (i === 0);
+            var isLast = (i === items.length - 1);
+
             row.innerHTML =
                 "<td>" + (i + 1) + "</td>" +
                 "<td>" + escapeHtml(item.song.title) + "</td>" +
@@ -70,9 +73,12 @@ function loadQueue() {
                 "<td><i>?</i></td>" +
                 "<td><i>?</i></td>" +
                 "<td>" +
-                "<button type=\"button\" class=\"small-button\" onclick=\"notReady('Moving songs')\">&uarr;</button> " +
-                "<button type=\"button\" class=\"small-button\" onclick=\"notReady('Moving songs')\">&darr;</button> " +
-                "<button type=\"button\" class=\"small-button button-red\" onclick=\"notReady('Removing songs')\">Remove</button>" +
+                // this song is at position i + 1, so up = i and down = i + 2
+                "<button type=\"button\" class=\"small-button\" onclick=\"moveItem(" + item.item_id + ", " + i + ")\"" +
+                    (isFirst ? " disabled" : "") + ">&uarr;</button> " +
+                "<button type=\"button\" class=\"small-button\" onclick=\"moveItem(" + item.item_id + ", " + (i + 2) + ")\"" +
+                    (isLast ? " disabled" : "") + ">&darr;</button> " +
+                "<button type=\"button\" class=\"small-button button-red\" onclick=\"removeItem(" + item.item_id + ")\">Remove</button>" +
                 "</td>";
             body.appendChild(row);
         }
@@ -81,11 +87,36 @@ function loadQueue() {
     });
 }
 
-// im waitting on back end
-// no reorder / remove endpoints yet so the buttons just say that
-function notReady(what) {
-    document.getElementById("manage-queue-action").textContent =
-        what + " is waiting for back end to be coded.";
+function showQueueAction(text) {
+    document.getElementById("manage-queue-action").textContent = text;
+}
+
+// PATCH /sessions/{session_id}/queue/{item_id}
+function moveItem(itemId, newPosition) {
+    showQueueAction("");
+    callApi("PATCH", "/sessions/" + currentSession.session_id + "/queue/" + itemId, { position: newPosition })
+        .then(function (result) {
+            if (!result.ok) {
+                showQueueAction(errorText(result));
+            }
+            loadQueue();
+        });
+}
+
+// DELETE /sessions/{session_id}/queue/{item_id}
+function removeItem(itemId) {
+    if (!confirm("Remove this song from the queue?")) {
+        return;
+    }
+    showQueueAction("");
+    callApi("DELETE", "/sessions/" + currentSession.session_id + "/queue/" + itemId).then(function (result) {
+        if (result.ok) {
+            showQueueAction("Song removed.");
+        } else {
+            showQueueAction(errorText(result));
+        }
+        loadQueue();
+    });
 }
 
 function showError(message) {
