@@ -1,7 +1,10 @@
 from capstone_digital_jukebox.repositories.SessionRepository import SessionRepository
 from capstone_digital_jukebox.repositories.QueueRepository import QueueRepository
 from capstone_digital_jukebox.providers.ProviderInterface import ProviderInterface
-from capstone_digital_jukebox.models.QueueItem import QueueItem, QueueItemStatus, QueueEmptyError, NothingPlayingError, PlayerBusyError
+from capstone_digital_jukebox.models.QueueItem import (
+    QueueItem, QueueItemStatus, QueueEmptyError, NothingPlayingError, PlayerBusyError,
+    QueueItemNotFoundError, ItemNotWaitingError,
+)
 from capstone_digital_jukebox.models.Session import SessionNotFoundError, SessionAlreadyEndedError
 from capstone_digital_jukebox.models.Song import SongNotFoundError
 
@@ -32,9 +35,7 @@ class QueueService:
         if not session:
             raise SessionNotFoundError(f"No active session found for session {session_id}.")
   
-        
-        queue = self.queue_repo.list_by_session(session_id)
-        return [item for item in queue if item.status == QueueItemStatus.QUEUED]
+        return self._waiting(session_id)
 
     def get_next_queue_item(self, session_id: int):
         session = self.session_repo.get(session_id)
@@ -43,11 +44,8 @@ class QueueService:
         if not session.is_active:
             raise SessionAlreadyEndedError(f"Session {session.session_id} is already ended.")
 
-
-        queue = self.queue_repo.list_by_session(session_id)
-        if not queue:
-            return None
-        return next((item for item in queue if item.status == QueueItemStatus.QUEUED), None)
+        waiting = self._waiting(session_id)
+        return waiting[0] if waiting else None
 
 
     def start_next_song(self, session_id: int):
@@ -100,3 +98,37 @@ class QueueService:
         current_item.status = QueueItemStatus.PLAYED
         self.queue_repo.save(current_item)
         return current_item
+
+    def remove_item(self, session_id: int, item_id: int) -> QueueItem:
+        item = self._waiting_item(session_id, item_id)
+        item.status = QueueItemStatus.REMOVED
+        item.position = None
+        self.queue_repo.save(item)
+        return item
+
+    def move_item(self, session_id: int, item_id: int, new_position: int) -> list[QueueItem]:
+        """Move a waiting song (1 = next in line) and give back the new queue"""
+        self._waiting_item(session_id, item_id)
+        self.queue_repo.move(item_id, new_position)
+        return self._waiting(session_id)
+
+    def _waiting(self, session_id: int) -> list[QueueItem]:
+        """Songs waiting to play, in line order"""
+        queue = self.queue_repo.list_by_session(session_id)
+        waiting = [item for item in queue if item.status == QueueItemStatus.QUEUED]
+        return sorted(waiting, key=lambda item: (item.position is None, item.position or 0, item.added_at))
+
+    def _waiting_item(self, session_id: int, item_id: int) -> QueueItem:
+        """The item checked to be in this open session and still waiting"""
+        session = self.session_repo.get(session_id)
+        if not session:
+            raise SessionNotFoundError(f"No active session found for session {session_id}.")
+        if not session.is_active:
+            raise SessionAlreadyEndedError(f"Session {session.session_id} is already ended.")
+
+        item = self.queue_repo.get(item_id)
+        if item is None or item.session_id != session_id:
+            raise QueueItemNotFoundError(f"No queue item {item_id} in session {session_id}.")
+        if item.status != QueueItemStatus.QUEUED:
+            raise ItemNotWaitingError(f"Queue item {item_id} isn't waiting (it's {item.status.value}).")
+        return item
