@@ -235,6 +235,18 @@ function endSession() {
     });
 }
 
+// top box of the dashboard. venue comes from GET /auth/me (saved by refreshUser in auth.js)
+function showVenueInfo(venue) {
+    var statusNames = {
+        pending_verification: "Waiting for an admin to approve it",
+        rejected: "Rejected",
+        idle: "Approved (not hosting right now)",
+        hosting: "Hosting a session"
+    };
+    document.getElementById("venue-name").textContent = venue.name;
+    document.getElementById("venue-status").textContent = statusNames[venue.status] || venue.status;
+}
+
 function startDashboard() {
     var venue = getMyVenue();
     if (!getUser()) {
@@ -247,6 +259,7 @@ function startDashboard() {
 
     VENUE_ID = venue.venue_id;
     document.getElementById("venue-id").textContent = venue.name + " (#" + venue.venue_id + ")";
+    showVenueInfo(venue);
 
     if (venue.status === "pending_verification" || venue.status === "rejected") {
         document.getElementById("session-status").innerHTML = venue.status === "rejected"
