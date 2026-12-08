@@ -45,6 +45,8 @@ Viewing a session, searching songs and adding to the queue don't need a login (g
 | `POST /admin/venues/{venue_id}/reject` | Reject a venue (admin) |
 | `DELETE /sessions/{session_id}/queue/{item_id}` | Remove a waiting song (owner) |
 | `PATCH /sessions/{session_id}/queue/{item_id}` | Move a waiting song (owner) |
+| `POST /join/{code}` | Join a session with its join code |
+| `GET /sessions/{session_id}/patrons` | List the patrons connected to a session (owner) |
 
 ## Errors
 
@@ -76,7 +78,7 @@ Every successful session request returns this shape:
 {
   "session_id": 1,
   "venue_id": 1,
-  "qr_code": "k3J9xQ2mWv8bT1aZ",
+  "qr_code": "K7M2QX",
   "is_active": true
 }
 ```
@@ -85,7 +87,7 @@ Every successful session request returns this shape:
 |---|---|---|
 | `session_id` | integer | Assigned by the database |
 | `venue_id` | integer | The value from the URL used to start the session |
-| `qr_code` | string | Random join token for the QR link |
+| `qr_code` | string or null | The 6-character join code (used in the QR link). `null` from `GET /venues/{venue_id}/session` unless you're the venue's owner or an admin |
 | `is_active` | boolean | `false` once the session has ended |
 
 The seeded demo venue has `venue_id` 1 and is already approved, so `POST /venues/1/session` works on a fresh database once you're logged in as `demo_owner`.
@@ -111,6 +113,8 @@ The seeded demo venue has `venue_id` 1 and is already approved, so `POST /venues
 | 200 | The venue has an active session | Session object with `is_active: true` |
 | 404 | The venue has no active session | `{ "detail": "Session not found" }` |
 
+Anyone can call this, but only the venue's owner (or an admin) gets the `qr_code`. Everyone else gets `"qr_code": null`, so people can't join a session from home by guessing the venue ID.
+
 ### End a session
 
 `POST /sessions/{session_id}/end`
@@ -124,6 +128,67 @@ The seeded demo venue has `venue_id` 1 and is already approved, so `POST /venues
 | 409 | The session has already ended | `{ "detail": "Session has already ended" }` |
 
 An ended session cannot be restarted. Start a new one for the venue, which gets a new `session_id`.
+
+## Patrons
+
+A patron is one browser (or phone) connected to a session. Guests don't need an account.
+
+### Join a session
+
+`POST /join/{code}`
+
+`code` is the session's join code from the QR link or the sign. Case doesn't matter.
+
+Request body (optional):
+
+```json
+{ "client_token": "q9Vd2kX7pLm3RzT0aB4yWg" }
+```
+
+Leave `client_token` out the first time. The response gives you one: save it and send it back on later joins and song requests so you stay the same patron. If the request has a login token (see Logging in), the account is attached to the patron.
+
+```json
+{
+  "session_id": 1,
+  "venue_id": 1,
+  "venue_name": "Demo Bar",
+  "patron_id": 4,
+  "client_token": "q9Vd2kX7pLm3RzT0aB4yWg",
+  "display_name": "Guest #4"
+}
+```
+
+`display_name` is the username for logged in patrons, otherwise `Guest #<patron_id>`.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Joined (or joined again) | The object above |
+| 404 | No session has this code | `{ "detail": "That join code doesn't match a session" }` |
+| 409 | The session has ended | `{ "detail": "That session has ended" }` |
+| 422 | `client_token` is shorter than 8 or longer than 64 characters | Validation error, as shown under Errors |
+
+### List connected patrons
+
+`GET /sessions/{session_id}/patrons`. Needs the venue's owner (or an admin) logged in.
+
+```json
+[
+  { "patron_id": 4, "display_name": "Guest #4", "status": "guest", "connected_at": "2026-12-07T21:04:10Z" }
+]
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `patron_id` | integer | |
+| `display_name` | string | Username, or `Guest #<patron_id>` |
+| `status` | string | `guest` or `logged_in` |
+| `connected_at` | string | UTC timestamp of when they first joined |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Patrons returned | List of patron objects, empty (`[]`) if nobody has joined |
+| 401 / 403 | Not logged in / not this venue's owner | See Logging in |
+| 404 | No session has this ID | `{ "detail": "Session not found" }` |
 
 ## Songs
 
@@ -205,7 +270,9 @@ Each session has its own queue. The same song can be in a queue more than once, 
   },
   "status": "queued",
   "position": 1,
-  "added_at": "2026-12-06T22:35:11Z"
+  "added_at": "2026-12-06T22:35:11Z",
+  "patron_id": 4,
+  "requested_by": "Guest #4"
 }
 ```
 
@@ -217,6 +284,8 @@ Each session has its own queue. The same song can be in a queue more than once, 
 | `status` | string | `queued` while waiting, `removed` after an owner removes it |
 | `position` | integer or null | Place in line, 1 = next. `null` once it stops waiting |
 | `added_at` | string | UTC timestamp |
+| `patron_id` | integer or null | The patron who requested it. `null` when the venue added it |
+| `requested_by` | string or null | Their username or `Guest #<patron_id>`. `null` when the venue added it |
 
 ### Add a song to the queue
 
@@ -225,14 +294,15 @@ Each session has its own queue. The same song can be in a queue more than once, 
 Request body:
 
 ```json
-{ "song_id": "fake-1" }
+{ "song_id": "fake-1", "client_token": "q9Vd2kX7pLm3RzT0aB4yWg" }
 ```
 
-Use a `song_id` from `GET /songs?q=...`.
+Use a `song_id` from `GET /songs?q=...`. `client_token` is optional: it's the one from `POST /join/{code}`, and it tags the request with that patron. Leave it out when the venue adds a song itself.
 
 | Status | Meaning | Body |
 |---|---|---|
 | 201 | Song added to the end of the queue | Queue item object |
+| 403 | `client_token` doesn't match a patron in this session | `{ "detail": "Join the session before requesting songs" }` |
 | 404 | No session has this ID | `{ "detail": "Session not found" }` |
 | 404 | No song has this ID | `{ "detail": "Song not found" }` |
 | 409 | The session has ended | `{ "detail": "Session has already ended" }` |
