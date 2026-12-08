@@ -14,6 +14,8 @@ from capstone_digital_jukebox.services.QueueService import QueueService
 from capstone_digital_jukebox.providers.ProviderInterface import ProviderInterface
 from capstone_digital_jukebox.providers.FakeProvider import FakeProvider
 from capstone_digital_jukebox.models.Venue import NotVenueOwnerError
+from capstone_digital_jukebox.repositories.SqlitePatronRepository import SqlitePatronRepository
+from capstone_digital_jukebox.services.PatronService import PatronService
 
 music_provider = FakeProvider()
 
@@ -31,6 +33,9 @@ def get_auth_service(db = Depends(get_db)) -> AuthService:
 
 def get_venue_service(db = Depends(get_db)) -> VenueService:
     return VenueService(SqliteVenueRepository(db))
+
+def get_patron_service(db = Depends(get_db)) -> PatronService:
+    return PatronService(SqlitePatronRepository(db), SqliteSessionRepository(db))
 
 
 bearer = HTTPBearer(auto_error=False)

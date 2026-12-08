@@ -1,0 +1,32 @@
+import secrets
+from capstone_digital_jukebox.models.Patron import Patron
+from capstone_digital_jukebox.models.Session import Session, SessionNotFoundError, SessionAlreadyEndedError
+from capstone_digital_jukebox.models.User import User
+from capstone_digital_jukebox.repositories.PatronRepository import PatronRepository
+from capstone_digital_jukebox.repositories.SessionRepository import SessionRepository
+
+
+class PatronService:
+    def __init__(self, patron_repo: PatronRepository, session_repo: SessionRepository):
+        self.patron_repo = patron_repo
+        self.session_repo = session_repo
+
+    def join(self, code: str, client_token: str | None, user: User | None) -> tuple[Session, Patron]:
+        """Join the session behind a join code. Same client_token = same patron as last time"""
+        session = self.session_repo.find_by_code(code.strip().upper())
+        if not session:
+            raise SessionNotFoundError(f"No session with join code {code}.")
+        if not session.is_active:
+            raise SessionAlreadyEndedError(f"Session {session.session_id} is already ended.")
+
+        patron = Patron(session_id=session.session_id, client_token=client_token or secrets.token_urlsafe(16),
+                        user_id=user.user_id if user else None)
+        self.patron_repo.save(patron)
+        if user:
+            patron.username = user.username
+        return session, patron
+
+    def list_connected(self, session_id: int) -> list[Patron]:
+        if not self.session_repo.get(session_id):
+            raise SessionNotFoundError(f"No session {session_id}.")
+        return self.patron_repo.list_connected(session_id)

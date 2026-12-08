@@ -7,6 +7,7 @@ from capstone_digital_jukebox.routes.songs import song_router
 from capstone_digital_jukebox.routes.queue import queue_router
 from capstone_digital_jukebox.routes.auth import auth_router
 from capstone_digital_jukebox.routes.admin import admin_router
+from capstone_digital_jukebox.routes.patrons import patron_router
 
 
 @asynccontextmanager
