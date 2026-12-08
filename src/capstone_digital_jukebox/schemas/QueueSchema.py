@@ -14,6 +14,12 @@ class QueueItemResponse(BaseModel):
     status: QueueItemStatus
     added_at: datetime
     position: int | None = None
+    patron_id: int | None = None
+    requested_by: str | None = None
 
 class MoveItemRequest(BaseModel):
     position: int = Field(ge=1)
+
+class AddSongRequest(BaseModel):
+    song_id: str
+    client_token: str | None = None  # from POST /join/{code}, leave it out when the venue adds a song

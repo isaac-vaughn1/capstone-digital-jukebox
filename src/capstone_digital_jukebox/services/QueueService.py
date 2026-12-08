@@ -7,26 +7,31 @@ from capstone_digital_jukebox.models.QueueItem import (
 )
 from capstone_digital_jukebox.models.Session import SessionNotFoundError, SessionAlreadyEndedError
 from capstone_digital_jukebox.models.Song import SongNotFoundError
+from capstone_digital_jukebox.repositories.PatronRepository import PatronRepository
+from capstone_digital_jukebox.models.Patron import PatronNotFoundError
 
 class QueueService:
-    def __init__(self, queue_repo: QueueRepository, session_repo: SessionRepository, music_provider: ProviderInterface):
+    def __init__(self, queue_repo: QueueRepository, session_repo: SessionRepository,
+                 music_provider: ProviderInterface, patron_repo: PatronRepository | None = None):
         self.queue_repo = queue_repo
         self.session_repo = session_repo
         self.music_provider = music_provider
+        self.patron_repo = patron_repo
 
-    def add_to_queue(self, session_id: int, song_id: str):
+    def add_to_queue(self, session_id: int, song_id: str, client_token: str | None = None):
         session = self.session_repo.get(session_id)
         if not session:
             raise SessionNotFoundError(f"No active session found for session {session_id}.")
         if not session.is_active:
             raise SessionAlreadyEndedError(f"Session {session.session_id} is already ended.")
 
+        patron_id = self._patron_id(session_id, client_token)
         song = self.music_provider.get_song(song_id)
             
         if not song:
             raise SongNotFoundError(f"Song with ID {song_id} not found.")
 
-        queue_item = QueueItem(session_id=session_id, song=song, status=QueueItemStatus.QUEUED)
+        queue_item = QueueItem(session_id=session_id, song=song, status=QueueItemStatus.QUEUED, patron_id=patron_id)
         self.queue_repo.save(queue_item)
         return queue_item
 
@@ -117,6 +122,15 @@ class QueueService:
         queue = self.queue_repo.list_by_session(session_id)
         waiting = [item for item in queue if item.status == QueueItemStatus.QUEUED]
         return sorted(waiting, key=lambda item: (item.position is None, item.position or 0, item.added_at))
+
+    def _patron_id(self, session_id: int, client_token: str | None) -> int | None:
+        """The patron behind this browser, or None when the venue adds a song itself"""
+        if client_token is None:
+            return None
+        patron = self.patron_repo.find_by_token(session_id, client_token) if self.patron_repo else None
+        if patron is None:
+            raise PatronNotFoundError(f"No patron with that token in session {session_id}.")
+        return patron.patron_id
 
     def _waiting_item(self, session_id: int, item_id: int) -> QueueItem:
         """The item checked to be in this open session and still waiting"""
