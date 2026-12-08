@@ -56,11 +56,8 @@
                 </tbody>
             </table>
 
-            <!-- im waitting on back end -->
-            <!-- "Requested By" can only say "You" or "Someone else" because queue items dont have a patron yet
-                 (queue_items.patron_id in the db). also the server cant tell the page when the queue
-                 changes, so the page just re-checks every 10 seconds -->
-            <div class="waiting">waiting for back end to be coded</div>
+            <!-- "Requested By" uses requested_by from the queue (shows "You" for my own requests).
+                 the server cant tell the page when the queue changes, so the page just re-checks every 10 seconds -->
         </div>
 
         <!-- my requests -->

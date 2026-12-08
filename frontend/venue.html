@@ -22,11 +22,11 @@
         <div class="box">
             <h2>Venue Dashboard</h2>
 
-            <!-- im waitting on back end -->
-            <!-- get_venue(venue_id) in queries/venues.py, no endpoint yet. shows venues.name and venues.status.
+            <!-- filled in by js/venue.js from GET /auth/me (the venue that comes back with the owner).
                  venues.status can be: pending_verification, rejected, idle, hosting
                  (only idle/hosting venues can start a session) -->
-            <div class="waiting">waiting for back end to be coded</div>
+            <p>Name: <b id="venue-name">Loading...</b></p>
+            <p>Venue status: <b id="venue-status">Loading...</b></p>
         </div>
 
         <div class="row">
