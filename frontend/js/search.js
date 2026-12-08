@@ -1,26 +1,28 @@
 // search.js - song search for patrons
 
 // ---------- who are we connected to ----------
-var venueId = localStorage.getItem("venueId");
 var sessionId = localStorage.getItem("sessionId");
+var joinCode = localStorage.getItem("joinCode");
+var clientToken = localStorage.getItem("clientToken");
 var displayName = localStorage.getItem("displayName") || "Guest";
 
 function showConnected() {
     var info = document.getElementById("connected-info");
 
-    if (!venueId) {
+    if (!sessionId || !joinCode) {
         info.innerHTML = "You haven't joined a session yet. <a href=\"join.html\">Join one here</a>.";
         return;
     }
 
-    // double check the session is still going
-    callApi("GET", "/venues/" + encodeURIComponent(venueId) + "/session").then(function (result) {
+    // join again with the same browser id. it's the same patron, and it tells us if the session ended
+    callApi("POST", "/join/" + encodeURIComponent(joinCode), { client_token: clientToken }).then(function (result) {
         if (result.ok && String(result.data.session_id) === String(sessionId)) {
-            info.innerHTML = "Venue <b>" + escapeHtml(venueId) + "</b>, session #" + escapeHtml(sessionId) +
-                " &mdash; signed in as <b>" + escapeHtml(displayName) + "</b>";
+            info.innerHTML = "<b>" + escapeHtml(result.data.venue_name || "The venue") + "</b> &mdash; you're <b>" +
+                escapeHtml(displayName) + "</b>";
         } else {
             info.innerHTML = "<span class=\"error-text\">The session you joined has ended.</span> <a href=\"join.html\">Join again</a>.";
             localStorage.removeItem("sessionId");
+            localStorage.removeItem("joinCode");
         }
     });
 }
@@ -89,7 +91,7 @@ function requestSong(songId, button) {
     button.disabled = true;
     message.textContent = "Sending your request...";
 
-    callApi("POST", "/sessions/" + encodeURIComponent(sessionId) + "/queue", { song_id: songId }).then(function (result) {
+    callApi("POST", "/sessions/" + encodeURIComponent(sessionId) + "/queue", { song_id: songId, client_token: clientToken }).then(function (result) {
         button.disabled = false;
 
         if (result.ok) {

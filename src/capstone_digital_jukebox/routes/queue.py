@@ -5,7 +5,7 @@ from capstone_digital_jukebox.schemas.QueueSchema import AddSongRequest, QueueIt
 from capstone_digital_jukebox.models.Song import SongNotFoundError
 from capstone_digital_jukebox.models.Session import SessionNotFoundError, SessionAlreadyEndedError
 from capstone_digital_jukebox.models.QueueItem import QueueItemNotFoundError, ItemNotWaitingError
-
+from capstone_digital_jukebox.models.Patron import PatronNotFoundError
 
 
 queue_router = APIRouter()
@@ -13,12 +13,14 @@ queue_router = APIRouter()
 @queue_router.post("/sessions/{session_id}/queue", status_code=201, response_model=QueueItemResponse)
 async def add_song_to_queue(session_id: int, request: AddSongRequest, queue_service: QueueService = Depends(get_queue_service)):
     try:
-        queue_item = queue_service.add_to_queue(session_id, request.song_id)
+        queue_item = queue_service.add_to_queue(session_id, request.song_id, request.client_token)
         return queue_item
     except SessionNotFoundError:
         raise HTTPException(status_code=404, detail="Session not found")
     except SongNotFoundError:
         raise HTTPException(status_code=404, detail="Song not found")
+    except PatronNotFoundError:
+        raise HTTPException(status_code=403, detail="Join the session before requesting songs")
     except SessionAlreadyEndedError:
         raise HTTPException(status_code=409, detail="Session has already ended")
     

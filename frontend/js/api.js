@@ -1,8 +1,10 @@
 // api.js - stuff every page uses to talk to the back end
 
-// where the back end lives 
+// where the back end lives
 // the back end has CORS enabled in main.py so the pages can call it directly
-var API_URL = "http://127.0.0.1:8000";
+// the back end runs on the same computer as these pages, on port 8000.
+// using the page's hostname means a phone that opened http://192.168.x.x:5500 talks to http://192.168.x.x:8000
+var API_URL = "http://" + (window.location.hostname || "127.0.0.1") + ":8000";
 
 // turns seconds (181.0) into "3:01"
 function formatDuration(seconds) {
@@ -56,10 +58,7 @@ function errorText(result) {
 }
 
 // ---------- remembering which songs I requested ----------
-// the back end doesnt know who requested what yet (no patrons), so we keep a list
-// in the browser of the queue item_ids this person added.
-// im waitting on back end
-// once patrons exist the queue items should come back with who requested them
+// the queue says who requested each song now (patron_id), this list is just for the My Requests box
 function getMyRequests() {
     var saved = localStorage.getItem("myRequests");
     if (saved) {
@@ -77,16 +76,6 @@ function saveMyRequest(queueItem) {
         artist: queueItem.song.artist
     });
     localStorage.setItem("myRequests", JSON.stringify(list));
-}
-
-function isMyRequest(itemId) {
-    var list = getMyRequests();
-    for (var i = 0; i < list.length; i++) {
-        if (list[i].item_id === itemId) {
-            return true;
-        }
-    }
-    return false;
 }
 
 // so people cant put html in song names and break the page

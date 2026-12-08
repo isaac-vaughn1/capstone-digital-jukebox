@@ -20,31 +20,24 @@
 
         <div class="box">
             <h2>Join a Session</h2>
-            <p>Scan the QR code at the venue, or type in the venue code below.</p>
+            <p>Scan the QR code at the venue, or type in the join code from the sign.</p>
 
-            <!-- js/join.js checks GET /venues/{venue_id}/session when you hit Join -->
+            <!-- js/join.js sends POST /join/{code} when you hit Join -->
             <form id="join-form" onsubmit="joinSession(event)">
-                <label for="venue-code">Venue ID</label>
-                <input type="text" id="venue-code" name="venue" placeholder="ex: 1 (the demo bar)">
+                <label for="join-code">Join Code</label>
+                <input type="text" id="join-code" name="code" placeholder="ex: K7M2QX" maxlength="6" autocomplete="off" style="text-transform: uppercase;">
 
                 <label for="display-name">Display Name (optional)</label>
                 <input type="text" id="display-name" name="name" placeholder="what should we call you?">
 
                 <button type="submit">Join</button>
             </form>
-
-            <!-- im waitting on back end -->
-            <!-- joining by scanning the QR code and Session.connect() for patrons dont have endpoints yet,
-                 so right now this just checks the venue has a session running.
-                 back end has get_session_by_qr(qr_code) and find_or_create_patron(session_id, client_token)
-                 (client_token = a random id we keep in the browser so they know its the same person) -->
-            <div class="waiting">waiting for back end to be coded</div>
         </div>
 
         <div class="box">
             <h2>Session Status</h2>
 
-            <p id="join-message">Type in a Venue ID and hit Join.</p>
+            <p id="join-message">Type in the join code and hit Join.</p>
 
             <p class="note">If the venue doesn't have a session running you won't be able to join.</p>
         </div>

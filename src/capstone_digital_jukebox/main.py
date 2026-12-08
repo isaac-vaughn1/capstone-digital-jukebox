@@ -7,6 +7,7 @@ from capstone_digital_jukebox.routes.songs import song_router
 from capstone_digital_jukebox.routes.queue import queue_router
 from capstone_digital_jukebox.routes.auth import auth_router
 from capstone_digital_jukebox.routes.admin import admin_router
+from capstone_digital_jukebox.routes.patrons import patron_router
 
 
 @asynccontextmanager
@@ -22,6 +23,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 app.include_router(queue_router)
 app.include_router(auth_router)
 app.include_router(admin_router)
+app.include_router(patron_router)
 
 @app.get("/health")
 async def health_check():

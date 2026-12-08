@@ -34,7 +34,14 @@ Keep the backend running (above), then in a second terminal:
 uv run python -m http.server 5500 --directory frontend
 ```
 
-Open http://127.0.0.1:5500/venue.html for the venue side and http://127.0.0.1:5500/join.html?venue=1 for the patron side
+Open http://127.0.0.1:5500
+
+### Try it on a phone
+
+1. Run the backend so other devices can reach it: `uv run fastapi dev src/capstone_digital_jukebox/main.py --host 0.0.0.0`. The `http.server` command above already listens on every address
+2. Allow the Windows firewall prompt for private networks
+3. Find this computer's IP with `ipconfig` (IPv4 Address) and open `http://<your-ip>:5500`, not 127.0.0.1, so the QR code points at your computer
+4. Scan the QR code with a phone on the same Wi-Fi or hotspot
 
 ## Database
 

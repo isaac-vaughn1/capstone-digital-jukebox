@@ -15,16 +15,83 @@ function showSession() {
     if (currentSession && currentSession.is_active) {
         status.innerHTML = "Status: <b class=\"good-text\">Hosting</b> (session #" + escapeHtml(String(currentSession.session_id)) + ")";
         qr.textContent = currentSession.qr_code || "(no code)";
+        showJoinInfo(currentSession.qr_code);
         startButton.disabled = true;
         endButton.disabled = false;
     } else {
         status.innerHTML = "Status: <b>Idle</b> (no session running)";
         qr.textContent = "(start a session first)";
+        showJoinInfo(null);
         startButton.disabled = false;
         endButton.disabled = true;
     }
 
     loadQueue();
+    loadPatrons();
+}
+
+// the join link + QR picture. the link uses this page's address so phones on the same wifi can open it
+function showJoinInfo(code) {
+    var qrBox = document.getElementById("qr-image");
+    var link = document.getElementById("join-link");
+    qrBox.innerHTML = "";
+
+    if (!code) {
+        link.textContent = "";
+        link.removeAttribute("href");
+        return;
+    }
+
+    var url = window.location.origin + "/join.html?code=" + encodeURIComponent(code);
+    link.href = url;
+    link.textContent = url;
+    new QRCode(qrBox, { text: url, width: 200, height: 200 });
+}
+
+// GET /sessions/{session_id}/patrons and fill the Connected Patrons table
+function loadPatrons() {
+    var message = document.getElementById("patrons-message");
+    var table = document.getElementById("patrons-table");
+    var body = document.getElementById("patrons-body");
+
+    if (!currentSession || !currentSession.is_active) {
+        message.textContent = "Start a session to see who's connected.";
+        table.style.display = "none";
+        return;
+    }
+
+    callApi("GET", "/sessions/" + currentSession.session_id + "/patrons").then(function (result) {
+        if (!result.ok) {
+            message.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
+            table.style.display = "none";
+            return;
+        }
+
+        var patrons = result.data;
+        if (patrons.length === 0) {
+            message.textContent = "Nobody has joined yet.";
+            table.style.display = "none";
+            return;
+        }
+
+        message.textContent = patrons.length + " connected:";
+        body.innerHTML = "";
+
+        for (var i = 0; i < patrons.length; i++) {
+            var patron = patrons[i];
+            var row = document.createElement("tr");
+            row.setAttribute("data-patron-id", patron.patron_id);
+            row.innerHTML =
+                "<td>" + escapeHtml(patron.display_name) + "</td>" +
+                "<td>" + escapeHtml(patron.status) + "</td>" +
+                "<td>" + new Date(patron.connected_at).toLocaleTimeString() + "</td>" +
+                // bans come in the next PR
+                "<td><button type=\"button\" class=\"small-button button-red\" disabled>Block</button></td>";
+            body.appendChild(row);
+        }
+
+        table.style.display = "table";
+    });
 }
 
 // GET /sessions/{session_id}/queue and put it in the Manage Queue table
@@ -61,8 +128,7 @@ function loadQueue() {
             var row = document.createElement("tr");
             row.setAttribute("data-item-id", item.item_id);
 
-            // im waitting on back end
-            // Requested By and Paid? dont come back from the queue endpoint yet
+            // Paid? doesn't come back from the queue endpoint yet (payments)
             var isFirst = (i === 0);
             var isLast = (i === items.length - 1);
 
@@ -70,7 +136,7 @@ function loadQueue() {
                 "<td>" + (i + 1) + "</td>" +
                 "<td>" + escapeHtml(item.song.title) + "</td>" +
                 "<td>" + escapeHtml(item.song.artist) + "</td>" +
-                "<td><i>?</i></td>" +
+                "<td>" + escapeHtml(item.requested_by || "-") + "</td>" +
                 "<td><i>?</i></td>" +
                 "<td>" +
                 // this song is at position i + 1, so up = i and down = i + 2
@@ -194,6 +260,7 @@ function startDashboard() {
     loadSession();
     // check the queue again every 10 seconds so new requests show up
     setInterval(loadQueue, 10000);
+    setInterval(loadPatrons, 10000);
 }
 
 // ask the back end first so a venue that just got approved shows as approved

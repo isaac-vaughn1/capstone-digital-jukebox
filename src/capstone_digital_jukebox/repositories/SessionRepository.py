@@ -15,6 +15,10 @@ class SessionRepository(Repository[Session, int]):
     def find_active_by_venue(self, venue_id: int) -> Session | None :
         pass    
 
+    @abstractmethod
+    def find_by_code(self, code: str) -> Session | None:
+        pass
+
 class InMemorySessionRepository(SessionRepository, InMemoryRepository[Session, int]):
     def __init__(self):
         super().__init__(id_of=_session_key)
@@ -30,4 +34,8 @@ class InMemorySessionRepository(SessionRepository, InMemoryRepository[Session, i
 
     def find_active_by_venue(self, venue_id: int) -> Session | None:
         matching_sessions = self._where(lambda session: session.venue_id == venue_id and session.is_active)
+        return matching_sessions[0] if matching_sessions else None
+
+    def find_by_code(self, code: str) -> Session | None:
+        matching_sessions = self._where(lambda session: session.qr_code == code)
         return matching_sessions[0] if matching_sessions else None

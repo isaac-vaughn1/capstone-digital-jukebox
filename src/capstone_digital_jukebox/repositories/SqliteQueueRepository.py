@@ -41,7 +41,8 @@ class SqliteQueueRepository(QueueRepository):
     def _to_item(self, row) -> QueueItem:
         return QueueItem(song=_to_song(songs.get_song(self.db, row["song_id"])), session_id=row["session_id"],
                          status=QueueItemStatus(row["status"]), item_id=row["queue_item_id"],
-                         patron_id=row["patron_id"], added_at=_utc(row["added_at"]), position=row["position"])
+                         patron_id=row["patron_id"], added_at=_utc(row["added_at"]), position=row["position"],
+                         requested_by=row["requested_by"])
 
     def get(self, item_id):
         row = queue.get_queue_item(self.db, item_id)
@@ -84,6 +85,7 @@ class SqliteQueueRepository(QueueRepository):
         item.status = QueueItemStatus(row["status"])
         item.added_at = _utc(row["added_at"])
         item.position = row["position"]
+        item.requested_by = row["requested_by"]
 
     def move(self, item_id, new_position):
         queue.reorder_item(self.db, item_id, new_position)

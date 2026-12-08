@@ -7,8 +7,11 @@ Row = sqlite3.Row
 
 _ITEM_WITH_SONG = (
     "select qi.*, (select session_id from queues where queue_id = qi.queue_id) as session_id, "
-    "s.title, s.artist, s.album, s.duration_seconds, s.album_art_url, s.is_explicit "
-    "from queue_items qi join songs s on s.song_id = qi.song_id ")
+    "s.title, s.artist, s.album, s.duration_seconds, s.album_art_url, s.is_explicit, "
+    "coalesce(u.username, 'Guest #' || qi.patron_id) as requested_by "  # null when the venue added it
+    "from queue_items qi join songs s on s.song_id = qi.song_id "
+    "left join patrons p on p.patron_id = qi.patron_id "
+    "left join users u on u.user_id = p.user_id ")
 
 
 def _session_is_open(db, queue_id: int) -> bool:
