@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
-from capstone_digital_jukebox.dependencies import get_queue_service
+from capstone_digital_jukebox.dependencies import get_queue_service, require_session_manager
 from capstone_digital_jukebox.services.QueueService import QueueService
-from capstone_digital_jukebox.schemas.QueueSchema import AddSongRequest, QueueItemResponse
+from capstone_digital_jukebox.schemas.QueueSchema import AddSongRequest, QueueItemResponse, MoveItemRequest
 from capstone_digital_jukebox.models.Song import SongNotFoundError
 from capstone_digital_jukebox.models.Session import SessionNotFoundError, SessionAlreadyEndedError
+from capstone_digital_jukebox.models.QueueItem import QueueItemNotFoundError, ItemNotWaitingError
 
 
 
@@ -28,3 +29,33 @@ async def get_queue(session_id: int, queue_service: QueueService = Depends(get_q
         return queue_items
     except SessionNotFoundError:
         raise HTTPException(status_code=404, detail="Session not found")
+
+@queue_router.delete("/sessions/{session_id}/queue/{item_id}", response_model=QueueItemResponse,
+                     dependencies=[Depends(require_session_manager)])
+async def remove_song(session_id: int, item_id: int, queue_service: QueueService = Depends(get_queue_service)):
+    try:
+        return queue_service.remove_item(session_id, item_id)
+    except Exception as error:
+        _raise_queue_error(error)
+
+
+@queue_router.patch("/sessions/{session_id}/queue/{item_id}", response_model=list[QueueItemResponse],
+                    dependencies=[Depends(require_session_manager)])
+async def move_song(session_id: int, item_id: int, request: MoveItemRequest,
+                    queue_service: QueueService = Depends(get_queue_service)):
+    try:
+        return queue_service.move_item(session_id, item_id, request.position)
+    except Exception as error:
+        _raise_queue_error(error)
+
+
+def _raise_queue_error(error: Exception):
+    if isinstance(error, SessionNotFoundError):
+        raise HTTPException(status_code=404, detail="Session not found")
+    if isinstance(error, QueueItemNotFoundError):
+        raise HTTPException(status_code=404, detail="Queue item not found")
+    if isinstance(error, SessionAlreadyEndedError):
+        raise HTTPException(status_code=409, detail="Session has already ended")
+    if isinstance(error, ItemNotWaitingError):
+        raise HTTPException(status_code=409, detail="That song isn't waiting in the queue")
+    raise error
