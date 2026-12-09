@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
-from capstone_digital_jukebox.dependencies import get_current_user, get_session_service, get_venue_service, require_role
+from capstone_digital_jukebox.dependencies import (get_current_user, get_session_service, get_venue_service,
+                                                   require_role, get_playback_service)
+from capstone_digital_jukebox.services.PlaybackService import PlaybackService
 from capstone_digital_jukebox.models.User import User
 from capstone_digital_jukebox.models.Venue import NotVenueOwnerError
 from capstone_digital_jukebox.services.VenueService import VenueService
@@ -30,13 +32,15 @@ async def create_session(venue_id: int,
 async def end_session(session_id: int,
                       user: User = Depends(require_role("owner", "admin")),
                       venue_service: VenueService = Depends(get_venue_service),
-                      session_service: SessionService = Depends(get_session_service)):
+                      session_service: SessionService = Depends(get_session_service),
+                      playback_service: PlaybackService = Depends(get_playback_service)):
     try:
         venue_service.check_can_manage_session(user, session_id)
     except NotVenueOwnerError:
         raise HTTPException(status_code=403, detail="You can only manage your own venue")
     try:
         session = session_service.end_session(session_id)
+        playback_service.stop(session.venue_id)
         return session
     except SessionNotFoundError:
         raise HTTPException(status_code=404, detail="Session not found")

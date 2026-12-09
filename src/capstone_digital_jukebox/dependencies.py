@@ -24,9 +24,15 @@ from capstone_digital_jukebox.services.SettingsService import SettingsService
 from capstone_digital_jukebox.providers.SpotifyProvider import SpotifyProvider
 from capstone_digital_jukebox.repositories.SqliteDeviceRepository import SqliteDeviceRepository
 from capstone_digital_jukebox.services.DeviceService import DeviceService
+from capstone_digital_jukebox.providers.SpotifyPlayer import SpotifyPlayer
+from capstone_digital_jukebox.providers.FakePlayer import FakePlayer
+from capstone_digital_jukebox.services.PlaybackService import PlaybackService, PlaybackState
 
-# MUSIC_PROVIDER=spotify in .env uses the real catalog
-music_provider = SpotifyProvider() if os.getenv("MUSIC_PROVIDER") == "spotify" else FakeProvider()
+# MUSIC_PROVIDER=spotify in .env uses the real catalog and plays on the venue's Spotify player
+use_spotify = os.getenv("MUSIC_PROVIDER") == "spotify"
+music_provider = SpotifyProvider() if use_spotify else FakeProvider()
+music_player = SpotifyPlayer() if use_spotify else FakePlayer()
+playback_state = PlaybackState()
 
 def get_music_provider() -> ProviderInterface:
     return music_provider
@@ -55,6 +61,11 @@ def get_settings_service(db = Depends(get_db)) -> SettingsService:
 
 def get_device_service(db = Depends(get_db)) -> DeviceService:
     return DeviceService(SqliteDeviceRepository(db))
+
+def get_playback_service(db = Depends(get_db),
+                         queue_service: QueueService = Depends(get_queue_service)) -> PlaybackService:
+    return PlaybackService(queue_service, SqliteSessionRepository(db), SqliteDeviceRepository(db), music_player,
+                           playback_state)
 
 
 bearer = HTTPBearer(auto_error=False)

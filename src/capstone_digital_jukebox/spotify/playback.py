@@ -20,6 +20,15 @@ def pause(device_id: str) -> None:
         logging.error(f"Failed to pause playback on device {device_id} (HTTP {e.http_status}): {e.msg}")
         raise
 
+#pick up where pause() stopped
+def resume(device_id: str) -> None:
+    sp = get_client()
+    try:
+        sp.start_playback(device_id=device_id)
+    except SpotifyException as e:
+        logging.error(f"Failed to resume playback on device {device_id} (HTTP {e.http_status}): {e.msg}")
+        raise
+
 #set specific timestamp (rewind if null)
 def seek(position_sec: int, device_id: str) -> None:
     sp = get_client()
