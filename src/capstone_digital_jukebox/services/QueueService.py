@@ -11,16 +11,19 @@ from capstone_digital_jukebox.repositories.PatronRepository import PatronReposit
 from capstone_digital_jukebox.models.Patron import PatronNotFoundError
 from capstone_digital_jukebox.models.Ban import PatronBannedError
 from capstone_digital_jukebox.repositories.BanRepository import BanRepository
+from capstone_digital_jukebox.models.VenueSettings import RequestRejectedError
+from capstone_digital_jukebox.repositories.SettingsRepository import SettingsRepository
 
 class QueueService:
     def __init__(self, queue_repo: QueueRepository, session_repo: SessionRepository,
                  music_provider: ProviderInterface, patron_repo: PatronRepository | None = None,
-                 ban_repo: BanRepository | None = None):
+                 ban_repo: BanRepository | None = None, settings_repo: SettingsRepository | None = None):
         self.queue_repo = queue_repo
         self.session_repo = session_repo
         self.music_provider = music_provider
         self.patron_repo = patron_repo
         self.ban_repo = ban_repo
+        self.settings_repo = settings_repo
 
     def add_to_queue(self, session_id: int, song_id: str, client_token: str | None = None,
                      require_patron: bool = False):
@@ -35,6 +38,9 @@ class QueueService:
             
         if not song:
             raise SongNotFoundError(f"Song with ID {song_id} not found.")
+
+        if patron_id is not None:  # the venue's owner can add anything, patrons have to follow the rules
+            self._check_rules(session_id, song)
 
         queue_item = QueueItem(session_id=session_id, song=song, status=QueueItemStatus.QUEUED, patron_id=patron_id)
         self.queue_repo.save(queue_item)
@@ -127,6 +133,23 @@ class QueueService:
         queue = self.queue_repo.list_by_session(session_id)
         waiting = [item for item in queue if item.status == QueueItemStatus.QUEUED]
         return sorted(waiting, key=lambda item: (item.position is None, item.position or 0, item.added_at))
+
+    def _check_rules(self, session_id: int, song) -> None:
+        """Raise RequestRejectedError if this request breaks one of the venue's settings"""
+        facts = self.settings_repo.request_facts(session_id, song) if self.settings_repo else None
+        if facts is None:
+            return
+        if facts["is_explicit"] and not facts["explicit_allowed"]:
+            raise RequestRejectedError("This venue doesn't allow explicit songs")
+        if not facts["genre_allowed"]:
+            raise RequestRejectedError("This venue doesn't allow that genre")
+        if facts["already_waiting"]:
+            raise RequestRejectedError("That song is already in the queue")
+        if facts["waiting_count"] >= facts["queue_limit"]:
+            raise RequestRejectedError("The queue is full, try again after a few songs play")
+        if facts["in_repeat_window"]:
+            raise RequestRejectedError("That song played recently, it can be requested again after "
+                                       f"{facts['repeat_cooldown_minutes']} minutes")
 
     def _patron_id(self, session, client_token: str | None, require_patron: bool) -> int | None:
         """The patron behind this browser, or None when the venue adds a song itself"""

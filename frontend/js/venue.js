@@ -216,7 +216,6 @@ function loadQueue() {
                 "<button type=\"button\" class=\"small-button\" onclick=\"moveItem(" + item.item_id + ", " + (i + 2) + ")\"" +
                     (isLast ? " disabled" : "") + ">&darr;</button> " +
                 "<button type=\"button\" class=\"small-button button-red\" onclick=\"removeItem(" + item.item_id + ")\">Remove</button>" +
-                (item.patron_id ? " <button type=\"button\" class=\"small-button button-red\" onclick=\"banPatron(" + item.patron_id + ")\">Block</button>" : "") +
                 "</td>";
             body.appendChild(row);
         }
