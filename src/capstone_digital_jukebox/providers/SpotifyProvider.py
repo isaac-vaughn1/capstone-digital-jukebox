@@ -1,3 +1,4 @@
+import time
 from requests.exceptions import RequestException
 from spotipy.exceptions import SpotifyException
 from spotipy.oauth2 import SpotifyOauthError
@@ -5,6 +6,9 @@ from capstone_digital_jukebox.providers.ProviderInterface import ProviderInterfa
 from capstone_digital_jukebox.models.Song import Song
 from capstone_digital_jukebox.spotify import song_catalog
 from capstone_digital_jukebox.spotify.client import SpotifyNotConnectedError
+
+# typing "locked out" sends a search for each pause, so the same words come up a lot
+SEARCH_CACHE_SECONDS = 60
 
 
 def _to_song(found: dict) -> Song:
@@ -30,6 +34,7 @@ class SpotifyProvider(ProviderInterface):
         self.songs: dict[str, Song] = {}
         self.primary_artists: dict[str, str] = {}
         self.genre_checks: dict[tuple[str, str], bool] = {}
+        self.searches: dict[str, tuple[float, list[Song]]] = {}  # query -> (when, results)
 
     def _remember(self, found: dict) -> Song:
         song = _to_song(found)
@@ -38,14 +43,20 @@ class SpotifyProvider(ProviderInterface):
         return song
 
     def search(self, query: str) -> list[Song]:
+        key = " ".join(query.lower().split())
+        cached = self.searches.get(key)
+        if cached and time.time() - cached[0] < SEARCH_CACHE_SECONDS:
+            return cached[1]
+
         songs = []
         seen = set()
         for found in _ask(song_catalog.search, query):
-            key = (found["title"].lower(), found["artist"].lower())
-            if key in seen:  # same song on another album or a remaster
+            same_song = (found["title"].lower(), found["artist"].lower())
+            if same_song in seen:  # same song on another album or a remaster
                 continue
-            seen.add(key)
+            seen.add(same_song)
             songs.append(self._remember(found))
+        self.searches[key] = (time.time(), songs)
         return songs
 
     def get_song(self, song_id: str) -> Song | None:
