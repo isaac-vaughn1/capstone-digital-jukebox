@@ -6,6 +6,13 @@ var PLAYER_VENUE_ID = null;
 var player = null;
 var sdkLoaded = false;
 var spotifyConnected = false;
+var deviceReady = false;
+
+// what the player was doing last time it told us, so we can tell when a song ends
+var lastTrackId = null;
+var lastPaused = true;
+var syncFailed = false;
+
 function showPlayerMessage(text, isError) {
     var message = document.getElementById("player-message");
     message.textContent = text;
@@ -59,6 +66,8 @@ function registerDevice(deviceId) {
         if (result.ok) {
             setPlayerStatus("Online, ready to play");
             showPlayerMessage("", false);
+            deviceReady = true;
+            syncPlayer(null);
         } else {
             setPlayerStatus("Couldn't register");
             showPlayerMessage(errorText(result), true);
@@ -67,7 +76,50 @@ function registerDevice(deviceId) {
 }
 
 function playerOffline() {
+    deviceReady = false;
     callApi("DELETE", "/venues/" + PLAYER_VENUE_ID + "/player/device");
+}
+
+// POST /venues/{venue_id}/player/sync. the back end decides what plays next,
+// this just says if we're playing and which song just finished
+function syncPlayer(endedSongId) {
+    if (!deviceReady) {
+        return;
+    }
+    player.getCurrentState().then(function (state) {
+        var body = { playing: state ? !state.paused : false, ended_song_id: endedSongId };
+        callApi("POST", "/venues/" + PLAYER_VENUE_ID + "/player/sync", body).then(function (result) {
+            if (!result.ok) {
+                syncFailed = true;
+                showPlayerMessage(errorText(result), true);
+            } else if (syncFailed) {
+                syncFailed = false;
+                showPlayerMessage("", false);
+            }
+        });
+    });
+}
+
+function trackId(track) {
+    return track.id || track.uri.split(":").pop();
+}
+
+// spotify doesn't say when a song ends. it ended if the song that was playing is now paused at the start,
+// or a different song took its place
+function checkSongEnded(state) {
+    if (!state || !state.track_window.current_track) {
+        return;
+    }
+    var id = trackId(state.track_window.current_track);
+    var ended = null;
+    if (lastTrackId && !lastPaused && (id !== lastTrackId || (state.paused && state.position === 0))) {
+        ended = lastTrackId;
+    }
+    lastTrackId = id;
+    lastPaused = state.paused;
+    if (ended) {
+        syncPlayer(ended);
+    }
 }
 
 function showNowPlaying(state) {
@@ -118,9 +170,17 @@ function startPlayer() {
     player.addListener("autoplay_failed", function () {
         showPlayerMessage("The browser blocked the music. Click anywhere on this page.", true);
     });
-    player.addListener("player_state_changed", showNowPlaying);
+    player.addListener("player_state_changed", function (state) {
+        showNowPlaying(state);
+        checkSongEnded(state);
+    });
 
     player.connect();
+
+    // check in every couple of seconds so new requests start when nothing is playing
+    setInterval(function () {
+        syncPlayer(null);
+    }, REFRESH_MS);
 }
 
 // closing the tab takes the player offline. keepalive lets the request finish after the page is gone
