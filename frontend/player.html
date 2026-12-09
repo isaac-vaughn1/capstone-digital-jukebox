@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Jukebox - Venue Player</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-roles="owner">
+
+    <!-- header -->
+    <div class="header">
+        <h1>&#9835; Digital Jukebox</h1>
+    </div>
+
+    <!-- nav bar -->
+    <div class="nav"></div>
+
+    <div class="container">
+
+        <div class="box">
+            <h2>Venue Player</h2>
+            <p>Keep this tab open on the computer hooked up to the speakers. Your venue's music plays here.</p>
+
+            <p>Spotify: <b id="spotify-status">Checking...</b></p>
+            <p>Player: <b id="player-status">Not started</b></p>
+
+            <button type="button" id="start-player" onclick="startPlayer()" disabled>Start Player</button>
+            <p id="player-message"></p>
+        </div>
+
+        <div class="box now-playing">
+            <h2>Now Playing</h2>
+            <p id="now-playing">Nothing yet.</p>
+        </div>
+
+    </div>
+
+    <div class="footer">
+        Digital Jukebox - Capstone Project
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/player.js"></script>
+    <!-- loads after player.js so onSpotifyWebPlaybackSDKReady is already set -->
+    <script src="https://sdk.scdn.co/spotify-player.js"></script>
+</body>
+</html>

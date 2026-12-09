@@ -172,6 +172,12 @@ tr:nth-child(even) {
     border-radius: 2px;
 }
 
+.album-art {
+    width: 40px;
+    height: 40px;
+    display: block;
+}
+
 /* ---------- placeholder for stuff the back end team hasnt done yet ---------- */
 .waiting {
     background-color: #fff8c4;

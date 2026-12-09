@@ -325,6 +325,51 @@ function endSession() {
     });
 }
 
+// GET /spotify/status. only checked on load and when the owner comes back to this tab, since it asks Spotify
+function loadSpotifyStatus() {
+    callApi("GET", "/spotify/status").then(function (result) {
+        var status = document.getElementById("spotify-status");
+        var button = document.getElementById("spotify-connect");
+        if (result.ok && result.data.connected) {
+            status.innerHTML = "<span class=\"good-text\">Connected</span> (" + escapeHtml(result.data.account) + ")";
+            button.textContent = "Switch Spotify Account";
+        } else if (result.ok) {
+            status.textContent = "Not connected";
+            button.textContent = "Connect Spotify";
+        } else {
+            status.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
+        }
+    });
+}
+
+// GET /spotify/login-url then send a new tab to Spotify's login page
+function connectSpotify() {
+    // open the tab now, browsers block tabs opened later by code
+    var tab = window.open("", "_blank");
+    callApi("GET", "/spotify/login-url").then(function (result) {
+        if (result.ok) {
+            tab.location.href = result.data.url;
+        } else {
+            tab.close();
+            document.getElementById("spotify-status").textContent = errorText(result);
+        }
+    });
+}
+
+// GET /venues/{venue_id}/player
+function loadPlayerStatus() {
+    callApi("GET", "/venues/" + VENUE_ID + "/player").then(function (result) {
+        var status = document.getElementById("player-status");
+        if (!result.ok) {
+            status.textContent = errorText(result);
+        } else if (result.data.online) {
+            status.innerHTML = "<span class=\"good-text\">Online</span>";
+        } else {
+            status.textContent = "Offline (open the player and click Start Player)";
+        }
+    });
+}
+
 // top box of the dashboard. venue comes from GET /auth/me (saved by refreshUser in auth.js)
 function showVenueInfo(venue) {
     var statusNames = {
@@ -362,9 +407,13 @@ function startDashboard() {
 
     loadSession();
     loadBans();
+    loadSpotifyStatus();
+    loadPlayerStatus();
     // check the queue and patrons again every couple of seconds so new requests show up
     setInterval(loadQueue, REFRESH_MS);
     setInterval(loadPatrons, REFRESH_MS);
+    setInterval(loadPlayerStatus, REFRESH_MS);
+    window.addEventListener("focus", loadSpotifyStatus);
 }
 
 // ask the back end first so a venue that just got approved shows as approved

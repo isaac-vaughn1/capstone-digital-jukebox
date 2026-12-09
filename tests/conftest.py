@@ -1,3 +1,6 @@
+import os
+os.environ["MUSIC_PROVIDER"] = "fake"  # tests never call spotify, whatever .env says
+
 import pytest
 from fastapi.testclient import TestClient
 from capstone_digital_jukebox.db import connect, create_tables, get_db

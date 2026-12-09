@@ -49,14 +49,24 @@ function leaveSession() {
 
 // ---------- search ----------
 // the form is a normal GET form so the search ends up in the url (search.html?q=...)
+// typing also searches, after a short pause
+
+// only the newest search gets shown, in case an older one comes back late
+var searchCount = 0;
+var searchTimer = null;
+
 function runSearch(query) {
     var message = document.getElementById("results-message");
     var table = document.getElementById("results-table");
     var body = document.getElementById("results-body");
+    var thisSearch = ++searchCount;
 
     message.textContent = "Searching...";
 
     callApi("GET", "/songs?q=" + encodeURIComponent(query)).then(function (result) {
+        if (thisSearch !== searchCount) {
+            return;
+        }
         if (!result.ok) {
             message.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
             table.style.display = "none";
@@ -77,8 +87,13 @@ function runSearch(query) {
             var song = songs[i];
             var explicit = song.is_explicit ? " <span class=\"explicit-tag\">E</span>" : "";
 
+            var art = song.album_art_url
+                ? "<img class=\"album-art\" src=\"" + escapeHtml(song.album_art_url) + "\" alt=\"\">"
+                : "";
+
             var row = document.createElement("tr");
             row.innerHTML =
+                "<td>" + art + "</td>" +
                 "<td>" + escapeHtml(song.title) + explicit + "</td>" +
                 "<td>" + escapeHtml(song.artist) + "</td>" +
                 "<td>" + escapeHtml(song.genres.join(", ")) + "</td>" +
@@ -97,9 +112,7 @@ function runSearch(query) {
 }
 
 // POST /sessions/{session_id}/queue with { "song_id": "..." }
-// im waitting on back end
-// right now the back end puts every song straight in the queue. it doesnt check bans / genres /
-// explicit / queue limit / cooldown yet, and theres no paid mode (should go to payment.html)
+// theres no paid mode yet (should go to payment.html)
 function requestSong(songId, button) {
     var message = document.getElementById("request-message");
 
@@ -132,3 +145,14 @@ if (q !== null) {
     document.getElementById("q").value = q;
     runSearch(q);
 }
+
+document.getElementById("q").addEventListener("input", function () {
+    var text = this.value.trim();
+    clearTimeout(searchTimer);
+    if (text.length < 2) {
+        return;
+    }
+    searchTimer = setTimeout(function () {
+        runSearch(text);
+    }, 300);
+});

@@ -54,6 +54,13 @@ Viewing a session and searching songs don't need a login (guests). Adding to the
 | `DELETE /venues/{venue_id}/bans/{ban_id}` | Lift a ban (owner) |
 | `GET /venues/{venue_id}/settings` | Get a venue's settings (owner) |
 | `PATCH /venues/{venue_id}/settings` | Change a venue's settings (owner) |
+| `GET /spotify/status` | Whether the Spotify account is connected (owner) |
+| `GET /spotify/login-url` | Link to Spotify's login page (owner) |
+| `GET /spotify/callback` | Where Spotify sends the browser after logging in |
+| `GET /venues/{venue_id}/player` | Whether the venue's player tab is online (owner) |
+| `GET /venues/{venue_id}/player/token` | Spotify token for the player tab (owner) |
+| `PUT /venues/{venue_id}/player/device` | Register the player tab's Spotify device (owner) |
+| `DELETE /venues/{venue_id}/player/device` | Mark the player tab offline (owner) |
 
 ## Errors
 
@@ -362,20 +369,20 @@ Send only the fields you're changing:
 
 | Field | Type | Notes |
 |---|---|---|
-| `song_id` | string | Spotify track ID (fake IDs for now) |
+| `song_id` | string | Spotify track ID (`fake-0` … `fake-4` with the fake provider) |
 | `title` | string | |
 | `artist` | string | |
 | `album` | string or null | |
 | `album_art_url` | string or null | Cover image link |
 | `duration_seconds` | integer | Length in seconds |
 | `is_explicit` | boolean | |
-| `genres` | list of strings | Lowercase; can be empty |
+| `genres` | list of strings | Lowercase; can be empty. Spotify doesn't send genres, so search results always have `[]` |
 
 ### Search for songs
 
 `GET /songs?q={text}`
 
-Matches part of a title or artist name, ignoring case. Leading and trailing spaces are ignored. URL-encode the search text.
+With Spotify, this is Spotify's own track search: it matches titles, artists and albums, and returns at most 10 songs. Other versions of the same song (same title and artist) are left out. With the fake provider, it matches part of a title or artist name, ignoring case. Leading and trailing spaces are ignored. URL-encode the search text.
 
 | Status | Meaning | Body |
 |---|---|---|
@@ -391,9 +398,15 @@ Matches part of a title or artist name, ignoring case. Leading and trailing spac
 | 200 | Song found | Song object |
 | 404 | No song has this ID | `{ "detail": "Song not found" }` |
 
+### Song provider
+
+`MUSIC_PROVIDER` in `.env` picks where songs come from: `spotify` for the real catalog (log in once with `scripts/spotify_smoke.py`), or `fake` (the default, always used by the tests).
+
+When a venue has `allowed_genres`, a patron's request is tagged by asking Spotify, once per allowed genre, whether the song belongs to it. Songs it can't place count as untagged (see `allow_untagged_songs`).
+
 ### Test data
 
-Songs are currently fake, until Spotify is connected. There are five, with IDs `fake-0` to `fake-4`:
+The fake provider has five songs, with IDs `fake-0` to `fake-4`:
 
 - Titles are `Fake Song 0` to `Fake Song 4`.
 - Artists alternate between `Fake Artist 0` and `Fake Artist 1`.
@@ -536,6 +549,39 @@ Request body:
 
 The other statuses are the same as for removing a song.
 
+## Spotify
+
+The whole app uses one Spotify Premium account. Its login is saved in `.spotify_cache` and refreshed automatically. Every route here needs an owner or admin, except the callback.
+
+### Spotify status
+
+`GET /spotify/status`
+
+```json
+{ "connected": true, "account": "Marco Flores" }
+```
+
+`account` is `null` when `connected` is `false`.
+
+### Connect Spotify
+
+`GET /spotify/login-url` returns `{ "url": "https://accounts.spotify.com/authorize?..." }`. Open it in a browser tab. After the owner logs in, Spotify sends that tab to `GET /spotify/callback`, which saves the login and shows a "Spotify is connected" page. A login link works once and only for 10 minutes. An expired, reused or cancelled link shows an error page with status 400.
+
+The redirect URI in the Spotify dashboard and in `.env` (`SPOTIPY_REDIRECT_URI`) must be `http://127.0.0.1:8000/spotify/callback`.
+
+## Player
+
+The player is `frontend/player.html`, a browser tab on the computer hooked up to the speakers. It uses Spotify's Web Playback SDK to become a Spotify device. Every route here needs the venue's owner (or an admin).
+
+| Route | Body | Response | Errors |
+|---|---|---|---|
+| `GET /venues/{venue_id}/player` | | `{ "online": true }` | |
+| `GET /venues/{venue_id}/player/token` | | `{ "access_token": "..." }` for the SDK | 409 `Connect Spotify on the venue dashboard first` |
+| `PUT /venues/{venue_id}/player/device` | `{ "device_id": "..." }` from the SDK's `ready` event | `{ "online": true }` | 404 `Venue not found`, 422 if `device_id` is empty |
+| `DELETE /venues/{venue_id}/player/device` | | `{ "online": false }` | |
+
+The device ID can change every time the player loads, so the page registers it again on every `ready` event.
+
 ## Health check
 
 `GET /health` returns 200 with `{ "status": "ok" }`.
@@ -543,4 +589,4 @@ The other statuses are the same as for removing a song.
 ## Current limitations
 
 - Sessions and queues are stored in the SQLite database and survive a server restart.
-- Songs come from a fake provider until Spotify is connected.
+- Songs come from Spotify when `MUSIC_PROVIDER=spotify`, otherwise from the fake provider.
