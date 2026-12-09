@@ -172,6 +172,31 @@ tr:nth-child(even) {
     border-radius: 2px;
 }
 
+/* allowed genres on the settings page */
+.genre-tag {
+    display: inline-block;
+    background-color: #e8f0fe;
+    border-radius: 12px;
+    padding: 2px 4px 2px 10px;
+    margin: 0 6px 6px 0;
+}
+
+.genre-tag button {
+    padding: 0 6px;
+    margin: 0;
+    font-size: 12px;
+}
+
+#genre-results button {
+    margin: 0 6px 6px 0;
+}
+
+.album-art {
+    width: 40px;
+    height: 40px;
+    display: block;
+}
+
 /* ---------- placeholder for stuff the back end team hasnt done yet ---------- */
 .waiting {
     background-color: #fff8c4;

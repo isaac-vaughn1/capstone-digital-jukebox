@@ -6,6 +6,11 @@ var VENUE_ID = null;
 // the session we are showing right now (null if there isnt one)
 var currentSession = null;
 
+// what the queue and patrons tables showed last time, so the 2 second refresh only redraws when something changed
+// (redrawing every time would reset the buttons while the owner is clicking them)
+var lastQueueJson = null;
+var lastPatronsJson = null;
+
 function showSession() {
     var status = document.getElementById("session-status");
     var qr = document.getElementById("qr-code");
@@ -57,6 +62,7 @@ function loadPatrons() {
     if (!currentSession || !currentSession.is_active) {
         message.textContent = "Start a session to see who's connected.";
         table.style.display = "none";
+        lastPatronsJson = null;
         return;
     }
 
@@ -64,10 +70,16 @@ function loadPatrons() {
         if (!result.ok) {
             message.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
             table.style.display = "none";
+            lastPatronsJson = null;
             return;
         }
 
         var patrons = result.data;
+        var json = JSON.stringify(patrons);
+        if (json === lastPatronsJson) {
+            return; // nothing changed
+        }
+        lastPatronsJson = json;
         if (patrons.length === 0) {
             message.textContent = "Nobody has joined yet.";
             table.style.display = "none";
@@ -85,12 +97,83 @@ function loadPatrons() {
                 "<td>" + escapeHtml(patron.display_name) + "</td>" +
                 "<td>" + escapeHtml(patron.status) + "</td>" +
                 "<td>" + new Date(patron.connected_at).toLocaleTimeString() + "</td>" +
-                // bans come in the next PR
-                "<td><button type=\"button\" class=\"small-button button-red\" disabled>Block</button></td>";
+                "<td><button type=\"button\" class=\"small-button button-red\" onclick=\"banPatron(" + patron.patron_id + ")\">Block</button></td>";
             body.appendChild(row);
         }
 
         table.style.display = "table";
+    });
+}
+
+function showBanAction(text) {
+    document.getElementById("ban-action").textContent = text;
+}
+
+// POST /sessions/{session_id}/patrons/{patron_id}/ban with the reason + length from the Blocked Patrons box
+function banPatron(patronId) {
+    var reason = document.getElementById("ban-reason").value.trim();
+    var minutes = document.getElementById("ban-length").value;
+
+    if (!confirm("Block this patron? They won't be able to join or request songs.")) {
+        return;
+    }
+
+    var body = { reason: reason || null, minutes: minutes ? Number(minutes) : null };
+    callApi("POST", "/sessions/" + currentSession.session_id + "/patrons/" + patronId + "/ban", body).then(function (result) {
+        if (result.ok) {
+            showBanAction(result.data.display_name + " was blocked.");
+            loadPatrons();
+            loadBans();
+        } else {
+            showBanAction("Couldn't block them: " + errorText(result));
+        }
+    });
+}
+
+// GET /venues/{venue_id}/bans and fill the Blocked Patrons table
+function loadBans() {
+    var message = document.getElementById("bans-message");
+    var table = document.getElementById("bans-table");
+    var body = document.getElementById("bans-body");
+
+    callApi("GET", "/venues/" + VENUE_ID + "/bans").then(function (result) {
+        if (!result.ok) {
+            message.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
+            table.style.display = "none";
+            return;
+        }
+
+        var bans = result.data;
+        if (bans.length === 0) {
+            message.textContent = "Nobody is blocked.";
+            table.style.display = "none";
+            return;
+        }
+
+        message.textContent = bans.length + " blocked:";
+        body.innerHTML = "";
+
+        for (var i = 0; i < bans.length; i++) {
+            var ban = bans[i];
+            var row = document.createElement("tr");
+            row.innerHTML =
+                "<td>" + escapeHtml(ban.display_name) + "</td>" +
+                "<td>" + escapeHtml(ban.reason) + "</td>" +
+                "<td>" + (ban.expires_at ? new Date(ban.expires_at).toLocaleString() : "Forever") + "</td>" +
+                "<td><button type=\"button\" class=\"small-button\" onclick=\"liftBan(" + ban.ban_id + ")\">Unblock</button></td>";
+            body.appendChild(row);
+        }
+
+        table.style.display = "table";
+    });
+}
+
+// DELETE /venues/{venue_id}/bans/{ban_id}
+function liftBan(banId) {
+    callApi("DELETE", "/venues/" + VENUE_ID + "/bans/" + banId).then(function (result) {
+        showBanAction(result.ok ? result.data.display_name + " was unblocked." : "Couldn't unblock: " + errorText(result));
+        loadBans();
+        loadPatrons();
     });
 }
 
@@ -103,6 +186,7 @@ function loadQueue() {
     if (!currentSession || !currentSession.is_active) {
         message.textContent = "Start a session to see the queue.";
         table.style.display = "none";
+        lastQueueJson = null;
         return;
     }
 
@@ -110,10 +194,16 @@ function loadQueue() {
         if (!result.ok) {
             message.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
             table.style.display = "none";
+            lastQueueJson = null;
             return;
         }
 
         var items = result.data;
+        var json = JSON.stringify(items);
+        if (json === lastQueueJson) {
+            return; // nothing changed
+        }
+        lastQueueJson = json;
         if (items.length === 0) {
             message.textContent = "Nobody has requested anything yet.";
             table.style.display = "none";
@@ -235,6 +325,90 @@ function endSession() {
     });
 }
 
+// GET /spotify/status. only checked on load and when the owner comes back to this tab, since it asks Spotify
+function loadSpotifyStatus() {
+    callApi("GET", "/spotify/status").then(function (result) {
+        var status = document.getElementById("spotify-status");
+        var button = document.getElementById("spotify-connect");
+        if (result.ok && result.data.connected) {
+            status.innerHTML = "<span class=\"good-text\">Connected</span> (" + escapeHtml(result.data.account) + ")";
+            button.textContent = "Switch Spotify Account";
+        } else if (result.ok) {
+            status.textContent = "Not connected";
+            button.textContent = "Connect Spotify";
+        } else {
+            status.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
+        }
+    });
+}
+
+// GET /spotify/login-url then send a new tab to Spotify's login page
+function connectSpotify() {
+    // open the tab now, browsers block tabs opened later by code
+    var tab = window.open("", "_blank");
+    callApi("GET", "/spotify/login-url").then(function (result) {
+        if (result.ok) {
+            tab.location.href = result.data.url;
+        } else {
+            tab.close();
+            document.getElementById("spotify-status").textContent = errorText(result);
+        }
+    });
+}
+
+// GET /sessions/{session_id}/now-playing
+function loadNowPlaying() {
+    var nowPlaying = document.getElementById("dash-now-playing");
+    if (!currentSession || !currentSession.is_active) {
+        nowPlaying.textContent = "Nothing";
+        return;
+    }
+    callApi("GET", "/sessions/" + currentSession.session_id + "/now-playing").then(function (result) {
+        if (!result.ok) {
+            return;
+        }
+        if (!result.data) {
+            nowPlaying.textContent = "Nothing";
+            return;
+        }
+        var now = result.data;
+        var from = now.source === "ambient" ? "ambient music" : "requested by " + (now.requested_by || "you");
+        nowPlaying.innerHTML = "<b>" + escapeHtml(now.song.title) + "</b> &mdash; " + escapeHtml(now.song.artist) +
+            " <i>(" + escapeHtml(from) + (now.paused ? ", paused" : "") + ")</i>";
+    });
+}
+
+// POST /sessions/{session_id}/player/skip, /pause or /resume
+function playerCommand(command) {
+    var action = document.getElementById("player-action");
+    if (!currentSession || !currentSession.is_active) {
+        action.textContent = "Start a session first.";
+        return;
+    }
+    action.textContent = "";
+    callApi("POST", "/sessions/" + currentSession.session_id + "/player/" + command).then(function (result) {
+        if (!result.ok) {
+            action.textContent = errorText(result);
+        }
+        loadNowPlaying();
+        loadQueue();
+    });
+}
+
+// GET /venues/{venue_id}/player
+function loadPlayerStatus() {
+    callApi("GET", "/venues/" + VENUE_ID + "/player").then(function (result) {
+        var status = document.getElementById("player-status");
+        if (!result.ok) {
+            status.textContent = errorText(result);
+        } else if (result.data.online) {
+            status.innerHTML = "<span class=\"good-text\">Online</span>";
+        } else {
+            status.textContent = "Offline (open the player and click Start Player)";
+        }
+    });
+}
+
 // top box of the dashboard. venue comes from GET /auth/me (saved by refreshUser in auth.js)
 function showVenueInfo(venue) {
     var statusNames = {
@@ -271,9 +445,15 @@ function startDashboard() {
     }
 
     loadSession();
-    // check the queue again every 10 seconds so new requests show up
-    setInterval(loadQueue, 10000);
-    setInterval(loadPatrons, 10000);
+    loadBans();
+    loadSpotifyStatus();
+    loadPlayerStatus();
+    // check the queue and patrons again every couple of seconds so new requests show up
+    setInterval(loadQueue, REFRESH_MS);
+    setInterval(loadPatrons, REFRESH_MS);
+    setInterval(loadPlayerStatus, REFRESH_MS);
+    setInterval(loadNowPlaying, REFRESH_MS);
+    window.addEventListener("focus", loadSpotifyStatus);
 }
 
 // ask the back end first so a venue that just got approved shows as approved

@@ -2,6 +2,40 @@
 
 var sessionId = localStorage.getItem("sessionId");
 var myPatronId = localStorage.getItem("patronId");
+var clientToken = localStorage.getItem("clientToken");
+
+// what each status means to a patron
+var STATUS_TEXT = {
+    queued: "Waiting",
+    playing: "Playing now",
+    played: "Played",
+    skipped: "Skipped",
+    removed: "Removed by the venue",
+    rejected: "Not allowed",
+    requested: "Sent",
+    awaiting_payment: "Waiting for payment"
+};
+
+// GET /sessions/{session_id}/now-playing. a request, the venue's ambient music, or null for silence
+function loadNowPlaying() {
+    callApi("GET", "/sessions/" + encodeURIComponent(sessionId) + "/now-playing").then(function (result) {
+        var nowPlaying = document.getElementById("now-playing");
+        if (!result.ok) {
+            return;
+        }
+        if (!result.data) {
+            nowPlaying.textContent = "Nothing playing right now.";
+            return;
+        }
+        var now = result.data;
+        var from = "the venue's music";
+        if (now.source === "request") {
+            from = "requested by " + (String(now.patron_id) === String(myPatronId) ? "you" : (now.requested_by || "the venue"));
+        }
+        nowPlaying.innerHTML = "<b>" + escapeHtml(now.song.title) + "</b> &mdash; " + escapeHtml(now.song.artist) +
+            " <i>(" + escapeHtml(from) + ")</i>";
+    });
+}
 
 // GET /sessions/{session_id}/queue
 function loadQueue() {
@@ -22,7 +56,8 @@ function loadQueue() {
         }
 
         var items = result.data;
-        showMyRequests(items);
+        loadMyRequests();
+        loadNowPlaying();
 
         if (items.length === 0) {
             message.innerHTML = "The queue is empty. <a href=\"search.html\">Request a song!</a>";
@@ -52,50 +87,57 @@ function loadQueue() {
     });
 }
 
-// my requests = the ones saved in the browser for this session.
-// if its still in the queue we know its status, otherwise we dont (see the waiting note in queue.html)
-function showMyRequests(queueItems) {
+// GET /sessions/{session_id}/my-requests?client_token=...
+// every song I asked for in this session and what happened to it, newest first
+function loadMyRequests() {
     var message = document.getElementById("my-requests-message");
     var table = document.getElementById("my-requests-table");
     var body = document.getElementById("my-requests-body");
 
-    var mine = [];
-    var all = getMyRequests();
-    for (var i = 0; i < all.length; i++) {
-        if (String(all[i].session_id) === String(sessionId)) {
-            mine.push(all[i]);
-        }
-    }
-
-    if (mine.length === 0) {
+    if (!clientToken) {
         message.textContent = "You haven't requested anything yet.";
         table.style.display = "none";
         return;
     }
 
-    message.textContent = "";
-    body.innerHTML = "";
-
-    for (var j = 0; j < mine.length; j++) {
-        var status = "not in the queue anymore";
-        for (var k = 0; k < queueItems.length; k++) {
-            if (queueItems[k].item_id === mine[j].item_id) {
-                status = queueItems[k].status + " (#" + (k + 1) + " in line)";
-            }
+    var path = "/sessions/" + encodeURIComponent(sessionId) + "/my-requests?client_token=" + encodeURIComponent(clientToken);
+    callApi("GET", path).then(function (result) {
+        if (!result.ok) {
+            message.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
+            table.style.display = "none";
+            return;
         }
 
-        var row = document.createElement("tr");
-        row.innerHTML =
-            "<td>" + escapeHtml(mine[j].title) + "</td>" +
-            "<td>" + escapeHtml(mine[j].artist) + "</td>" +
-            "<td>" + escapeHtml(status) + "</td>";
-        body.appendChild(row);
-    }
+        var mine = result.data;
+        if (mine.length === 0) {
+            message.textContent = "You haven't requested anything yet.";
+            table.style.display = "none";
+            return;
+        }
 
-    table.style.display = "table";
+        message.textContent = "";
+        body.innerHTML = "";
+
+        for (var i = 0; i < mine.length; i++) {
+            var item = mine[i];
+            var status = STATUS_TEXT[item.status] || item.status;
+            if (item.status === "queued" && item.position) {
+                status += " (#" + item.position + " in line)";
+            }
+
+            var row = document.createElement("tr");
+            row.innerHTML =
+                "<td>" + escapeHtml(item.song.title) + "</td>" +
+                "<td>" + escapeHtml(item.song.artist) + "</td>" +
+                "<td>" + escapeHtml(status) + "</td>";
+            body.appendChild(row);
+        }
+
+        table.style.display = "table";
+    });
 }
 
 loadQueue();
 
-// check again every 10 seconds so new requests show up
-setInterval(loadQueue, 10000);
+// check again every couple of seconds so new requests and status changes show up
+setInterval(loadQueue, REFRESH_MS);

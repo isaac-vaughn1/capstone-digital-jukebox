@@ -21,16 +21,14 @@
         <div class="box">
             <h2>Venue Settings</h2>
 
-            <!-- im waitting on back end -->
-            <!-- load the current settings into this form and save them when you hit Save.
-                 the back end has get_settings(venue_id) and update_settings(venue_id, ...) in
-                 queries/venues.py but no endpoint for them yet.
+            <!-- js/settings.js loads these with GET /venues/{venue_id}/settings and saves them with PATCH.
                  every input "name" below matches a column in the venue_settings table -->
-            <div class="waiting">waiting for back end to be coded</div>
+            <p id="settings-message"></p>
 
-            <form id="settings-form" action="#" method="post">
+            <form id="settings-form" onsubmit="saveSettings(event)">
 
                 <h3>Payments</h3>
+                <p class="note">This gets saved, but patrons won't be charged until payments are added.</p>
                 <!-- venue_settings.paid_mode (0 or 1, default 0) -->
                 <label class="checkbox-label">
                     <input type="checkbox" name="paid_mode"> Paid mode (patrons pay to request songs)
@@ -56,16 +54,15 @@
                 </label>
 
                 <h3>Allowed Genres</h3>
-                <p class="note">If you don't check any, every genre is allowed.</p>
-                <!-- im waitting on back end -->
-                <!-- saved with set_allowed_genres(venue_id, genres) into the venue_allowed_genres table.
-                     the real genre list should come from Spotify, these are just placeholders -->
-                <div class="waiting">waiting for back end to be coded</div>
-                <label class="checkbox-label"><input type="checkbox" name="genres" value="rock"> Rock</label>
-                <label class="checkbox-label"><input type="checkbox" name="genres" value="pop"> Pop</label>
-                <label class="checkbox-label"><input type="checkbox" name="genres" value="country"> Country</label>
-                <label class="checkbox-label"><input type="checkbox" name="genres" value="hip hop"> Hip Hop</label>
-                <label class="checkbox-label"><input type="checkbox" name="genres" value="other"> Other</label>
+                <p class="note">Leave this empty to allow every genre.</p>
+                <!-- saved as allowed_genres (venue_allowed_genres table). js/settings.js searches our genre list with
+                     GET /genres?q= and checks names that aren't on it with GET /genres/check.
+                     note: the fake test songs are all "fake genre", so adding any other genre blocks them -->
+                <div id="genre-tags"></div>
+                <label for="genre-search">Add a genre</label>
+                <input type="text" id="genre-search" placeholder="type a genre, like indie" autocomplete="off">
+                <div id="genre-results"></div>
+                <p id="genre-message" class="note"></p>
 
                 <!-- venue_settings.allow_untagged_songs (0 or 1, default 1) - songs spotify has no genre for -->
                 <label class="checkbox-label">
@@ -73,14 +70,14 @@
                 </label>
 
                 <h3>Default Playlist</h3>
-                <p class="note">This plays when nobody has requested anything (ambient mode).</p>
-                <!-- im waitting on back end -->
-                <!-- venue_settings.ambient_playlist_id. options come from list_playlists() (playlist_id + name) -->
-                <div class="waiting">waiting for back end to be coded</div>
+                <p class="note">This plays when nobody has requested anything (ambient mode). With no playlist,
+                    the jukebox picks songs from your allowed genres and songs people requested here before.</p>
+                <!-- options come from GET /venues/{venue_id}/spotify/playlists, saved with PUT /venues/{venue_id}/ambient -->
                 <label for="ambient_playlist_id">Playlist</label>
                 <select id="ambient_playlist_id" name="ambient_playlist_id">
-                    <option value="">(none)</option>
+                    <option value="">None (pick songs for me)</option>
                 </select>
+                <p id="playlist-message" class="note"></p>
 
                 <br>
                 <button type="submit">Save Settings</button>
@@ -95,5 +92,6 @@
 
     <script src="js/api.js"></script>
     <script src="js/auth.js"></script>
+    <script src="js/settings.js"></script>
 </body>
 </html>

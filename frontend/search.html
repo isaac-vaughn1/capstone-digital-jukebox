@@ -24,6 +24,9 @@
 
             <!-- filled in by js/search.js from what join.html saved -->
             <p id="connected-info">Loading...</p>
+
+            <!-- js/search.js shows this once you're connected. POST /sessions/{session_id}/leave -->
+            <button type="button" id="leave-button" class="button-red" onclick="leaveSession()" style="display: none;">Leave Session</button>
         </div>
 
         <!-- search -->
@@ -47,6 +50,7 @@
             <table id="results-table" style="display: none;">
                 <thead>
                     <tr>
+                        <th></th>
                         <th>Title</th>
                         <th>Artist</th>
                         <th>Genre</th>
@@ -69,12 +73,8 @@
 
             <!-- request goes through POST /sessions/{session_id}/queue (js/search.js) -->
 
-            <!-- im waitting on back end -->
-            <!-- right now every request comes back "queued". once the back end checks the rules it can
-                 also come back rejected or awaiting_payment (queue_items.status).
-                 back end has request_facts() in queries/requests.py that checks banned / genre / explicit /
-                 queue_limit / repeat cooldown, but the queue endpoint doesnt use it yet -->
-            <div class="waiting">waiting for back end to be coded</div>
+            <!-- if the venue's rules say no (explicit, genre, queue full, already queued, played recently)
+                 the request comes back 409 and js/search.js shows the reason -->
         </div>
 
     </div>

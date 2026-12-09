@@ -19,6 +19,9 @@ function showConnected() {
         if (result.ok && String(result.data.session_id) === String(sessionId)) {
             info.innerHTML = "<b>" + escapeHtml(result.data.venue_name || "The venue") + "</b> &mdash; you're <b>" +
                 escapeHtml(displayName) + "</b>";
+            document.getElementById("leave-button").style.display = "inline-block";
+        } else if (result.status === 403) {
+            info.innerHTML = "<span class=\"error-text\">You've been blocked at this venue.</span>";
         } else {
             info.innerHTML = "<span class=\"error-text\">The session you joined has ended.</span> <a href=\"join.html\">Join again</a>.";
             localStorage.removeItem("sessionId");
@@ -27,16 +30,43 @@ function showConnected() {
     });
 }
 
+// POST /sessions/{session_id}/leave, then forget the session.
+// clientToken stays so we're the same patron (and still banned, if we were) if we come back
+function leaveSession() {
+    if (!confirm("Leave this session? Songs you requested stay in the queue.")) {
+        return;
+    }
+
+    callApi("POST", "/sessions/" + encodeURIComponent(sessionId) + "/leave", { client_token: clientToken }).then(function () {
+        // forget it even if the server said no (ex: the session already ended)
+        localStorage.removeItem("sessionId");
+        localStorage.removeItem("joinCode");
+        localStorage.removeItem("patronId");
+        localStorage.removeItem("venueName");
+        window.location.href = "join.html";
+    });
+}
+
 // ---------- search ----------
 // the form is a normal GET form so the search ends up in the url (search.html?q=...)
+// typing also searches, after a short pause
+
+// only the newest search gets shown, in case an older one comes back late
+var searchCount = 0;
+var searchTimer = null;
+
 function runSearch(query) {
     var message = document.getElementById("results-message");
     var table = document.getElementById("results-table");
     var body = document.getElementById("results-body");
+    var thisSearch = ++searchCount;
 
     message.textContent = "Searching...";
 
     callApi("GET", "/songs?q=" + encodeURIComponent(query)).then(function (result) {
+        if (thisSearch !== searchCount) {
+            return;
+        }
         if (!result.ok) {
             message.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
             table.style.display = "none";
@@ -57,8 +87,13 @@ function runSearch(query) {
             var song = songs[i];
             var explicit = song.is_explicit ? " <span class=\"explicit-tag\">E</span>" : "";
 
+            var art = song.album_art_url
+                ? "<img class=\"album-art\" src=\"" + escapeHtml(song.album_art_url) + "\" alt=\"\">"
+                : "";
+
             var row = document.createElement("tr");
             row.innerHTML =
+                "<td>" + art + "</td>" +
                 "<td>" + escapeHtml(song.title) + explicit + "</td>" +
                 "<td>" + escapeHtml(song.artist) + "</td>" +
                 "<td>" + escapeHtml(song.genres.join(", ")) + "</td>" +
@@ -77,9 +112,7 @@ function runSearch(query) {
 }
 
 // POST /sessions/{session_id}/queue with { "song_id": "..." }
-// im waitting on back end
-// right now the back end puts every song straight in the queue. it doesnt check bans / genres /
-// explicit / queue limit / cooldown yet, and theres no paid mode (should go to payment.html)
+// theres no paid mode yet (should go to payment.html)
 function requestSong(songId, button) {
     var message = document.getElementById("request-message");
 
@@ -95,7 +128,6 @@ function requestSong(songId, button) {
         button.disabled = false;
 
         if (result.ok) {
-            saveMyRequest(result.data);
             message.innerHTML = "<span class=\"good-text\"><b>" + escapeHtml(result.data.song.title) +
                 "</b> was added to the queue!</span> <a href=\"queue.html\">See the queue</a>";
         } else {
@@ -113,3 +145,14 @@ if (q !== null) {
     document.getElementById("q").value = q;
     runSearch(q);
 }
+
+document.getElementById("q").addEventListener("input", function () {
+    var text = this.value.trim();
+    clearTimeout(searchTimer);
+    if (text.length < 2) {
+        return;
+    }
+    searchTimer = setTimeout(function () {
+        runSearch(text);
+    }, 300);
+});
