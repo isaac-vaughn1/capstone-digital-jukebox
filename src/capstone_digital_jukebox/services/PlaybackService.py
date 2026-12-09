@@ -14,6 +14,8 @@ from capstone_digital_jukebox.services.QueueService import QueueService
 AMBIENT_START_SECONDS = 10
 # nothing to play as ambient music (no playlist, genres or history), don't keep asking
 AMBIENT_RETRY_SECONDS = 30
+# a request the player hasn't reported yet only gets sent again after this long
+REPLAY_AFTER_SECONDS = 10
 
 class PlaybackState:
     """What has to outlive a single request. The app keeps one (see dependencies.py)"""
@@ -29,6 +31,8 @@ class PlaybackState:
         self.ambient_now: dict[int, tuple[Song, bool]] = {}
         # venue_id -> {song_id: when it last played as ambient music}, so they don't come right back
         self.ambient_played: dict[int, dict[str, float]] = {}
+        # session_id -> when the playing request was sent to the player
+        self.request_started: dict[int, float] = {}
 
 
 class NowPlaying:
@@ -73,6 +77,10 @@ class PlaybackService:
                 if current.song.song_id == ended_song_id:
                     self.queue_service.finish_current_song(session.session_id)
                     self._play_next_or_ambient(session)
+                elif track is None and not playing and self._request_started_a_while_ago(session.session_id):
+                    # the player tab was reopened (or Spotify moved away) mid-request, start the request again
+                    self.player.play(current.song.song_id, self._device(venue_id))
+                    self.state.request_started[session.session_id] = time.time()
             elif ended_song_id or not playing:
                 # ambient music only gives way to a request between songs
                 if self._play_next(session) is None and not playing:
@@ -92,6 +100,7 @@ class PlaybackService:
             device_id = self._device(session.venue_id)
             if next_item:
                 self.player.play(next_item.song.song_id, device_id)
+                self.state.request_started[session_id] = time.time()
             elif current:
                 if not self._play_ambient(session):
                     self.player.pause(device_id)
@@ -144,7 +153,12 @@ class PlaybackService:
         if next_item is None:
             return None
         self.player.play(next_item.song.song_id, self._device(session.venue_id))
+        self.state.request_started[session.session_id] = time.time()
         return self.queue_service.start_next_song(session.session_id)
+
+    def _request_started_a_while_ago(self, session_id: int) -> bool:
+        # not there at all after a server restart, which counts as a while ago
+        return time.time() - self.state.request_started.get(session_id, 0) > REPLAY_AFTER_SECONDS
 
     def _play_next_or_ambient(self, session: Session) -> None:
         if self._play_next(session) is None and not self._play_ambient(session):
