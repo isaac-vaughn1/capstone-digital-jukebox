@@ -91,19 +91,26 @@ def get_venue_playlists(limit: int = 50) -> list[dict]:
 def get_playlist_songs(playlist_id: str) -> list[dict]:
     sp = get_client()
     try:
-        entries = sp.playlist_items(playlist_id, market="US").get("items", [])
+        #spotify sends a page at a time, keep asking until the end (or 500 songs)
+        page = sp.playlist_items(playlist_id, market="US")
+        entries = page.get("items", [])
+        while page.get("next") and len(entries) < 500:
+            page = sp.next(page)
+            entries += page.get("items", [])
+        #spotify renamed each entry's "track" to "item" in feb 2026
+        tracks = [entry.get("item") or entry.get("track") for entry in entries]
         return [
             {
-                "song_id": entry["track"]["id"],
-                "title": entry["track"]["name"],
-                "artist": ", ".join(a["name"] for a in entry["track"]["artists"]),
-                "album": entry["track"]["album"]["name"],
-                "duration_s": entry["track"]["duration_ms"] // 1000,
-                "uri": entry["track"]["uri"],
+                "song_id": track["id"],
+                "title": track["name"],
+                "artist": ", ".join(a["name"] for a in track["artists"]),
+                "album": track["album"]["name"],
+                "duration_s": track["duration_ms"] // 1000,
+                "uri": track["uri"],
             }
-            for entry in entries
+            for track in tracks
             #skip unavailable files that don't have a playable spotify uri
-            if entry.get("track") and entry["track"].get("uri")
+            if track and track.get("uri")
         ]
     except SpotifyException as e:
         logging.error(f"Failed to fetch songs for playlist {playlist_id} (HTTP {e.http_status}): {e.msg}")

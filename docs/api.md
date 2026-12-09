@@ -61,10 +61,20 @@ Viewing a session and searching songs don't need a login (guests). Adding to the
 | `GET /venues/{venue_id}/player/token` | Spotify token for the player tab (owner) |
 | `PUT /venues/{venue_id}/player/device` | Register the player tab's Spotify device (owner) |
 | `DELETE /venues/{venue_id}/player/device` | Mark the player tab offline (owner) |
+| `POST /venues/{venue_id}/player/sync` | The player tab checks in, and the back end starts or advances songs (owner) |
+| `POST /sessions/{session_id}/player/skip` | Skip the playing song (owner) |
+| `POST /sessions/{session_id}/player/pause` | Pause the player (owner) |
+| `POST /sessions/{session_id}/player/resume` | Resume the player (owner) |
+| `GET /sessions/{session_id}/now-playing` | The request playing right now |
+| `GET /venues/{venue_id}/spotify/playlists` | The Spotify account's playlists, for the ambient dropdown (owner) |
+| `GET /venues/{venue_id}/ambient` | The venue's ambient playlist (owner) |
+| `PUT /venues/{venue_id}/ambient` | Pick or clear the ambient playlist (owner) |
+| `GET /genres?q={text}` | Genre names containing the text, for the settings page (owner) |
+| `GET /genres/check?name={name}` | Whether Spotify has songs in a genre (owner) |
 
 ## Errors
 
-404 and 409 errors look like this:
+404, 409 and 503 errors look like this:
 
 ```json
 { "detail": "Session not found" }
@@ -318,7 +328,7 @@ Each venue has one set of settings, created with the venue. They decide which pa
 | `explicit_allowed` | boolean | `false` rejects explicit songs |
 | `repeat_cooldown_minutes` | integer | How long after a song plays before it can be requested again. 0 = no cooldown |
 | `allow_untagged_songs` | boolean | Whether songs with no genre are allowed when `allowed_genres` isn't empty |
-| `ambient_playlist_id` | integer or null | Read-only for now. Set with ambient music later |
+| `ambient_playlist_id` | integer or null | Read-only internal ID. Pick the playlist with `PUT /venues/{venue_id}/ambient` (see Ambient music) |
 | `allowed_genres` | list of strings | Lowercase genre names. `[]` = every genre is allowed |
 
 ### Get settings
@@ -341,7 +351,7 @@ Send only the fields you're changing:
 { "explicit_allowed": false, "queue_limit": 20, "allowed_genres": ["rock", "pop"] }
 ```
 
-`allowed_genres` replaces the whole list, and genres are saved lowercase. Send `[]` to allow every genre. `ambient_playlist_id` can't be changed here yet.
+`allowed_genres` replaces the whole list, and genres are saved lowercase. Send `[]` to allow every genre. `ambient_playlist_id` can't be changed here, use `PUT /venues/{venue_id}/ambient`.
 
 | Status | Meaning | Body |
 |---|---|---|
@@ -388,6 +398,7 @@ With Spotify, this is Spotify's own track search: it matches titles, artists and
 |---|---|---|
 | 200 | Search ran | List of song objects. Empty (`[]`) if nothing matches or `q` is blank |
 | 422 | `q` is missing | Validation error, as shown under Errors |
+| 503 | Spotify can't be reached, is rate limiting, or isn't connected | `{ "detail": "Music search isn't available right now, try again in a minute" }` (or `"The venue hasn't connected Spotify yet"`) |
 
 ### Get one song
 
@@ -397,6 +408,7 @@ With Spotify, this is Spotify's own track search: it matches titles, artists and
 |---|---|---|
 | 200 | Song found | Song object |
 | 404 | No song has this ID | `{ "detail": "Song not found" }` |
+| 503 | Spotify can't be reached, is rate limiting, or isn't connected | `{ "detail": "Music search isn't available right now, try again in a minute" }` (or `"The venue hasn't connected Spotify yet"`) |
 
 ### Song provider
 
@@ -475,6 +487,7 @@ Use a `song_id` from `GET /songs?q=...`. `client_token` is the one from `POST /j
 | 409 | The session has ended | `{ "detail": "Session has already ended" }` |
 | 409 | The request breaks one of the venue's rules (see below) | `{ "detail": "<which rule>" }` |
 | 422 | The body is missing or has no `song_id`, or `session_id` is not an integer | Validation error, as shown under Errors |
+| 503 | Spotify can't be reached, is rate limiting, or isn't connected | `{ "detail": "Music search isn't available right now, try again in a minute" }` (or `"The venue hasn't connected Spotify yet"`) |
 
 Patron requests are checked against the venue's settings (see Venue settings). If one fails, the `detail` says which:
 
@@ -582,6 +595,67 @@ The player is `frontend/player.html`, a browser tab on the computer hooked up to
 
 The device ID can change every time the player loads, so the page registers it again on every `ready` event.
 
+### Playback
+
+The queue in the database decides what plays. Songs are sent to the player one at a time, and Spotify's own queue is never used. Spotify gets the command first, then the queue is updated, so if Spotify fails the queue doesn't change.
+
+**`POST /venues/{venue_id}/player/sync`** is what the player tab calls every 2 seconds, and right away when it sees a song end.
+
+```json
+{
+  "playing": true,
+  "ended_song_id": "3w3y8KPTfNeOKPiqUTakBh",
+  "track": { "song_id": "5ByAIlEEnxYdvpnezg7HTX", "title": "Dreams", "artist": "Fleetwood Mac",
+             "album": "Rumours", "album_art_url": "https://i.scdn.co/...", "duration_seconds": 257 }
+}
+```
+
+`track` is the song the player is on, or `null`. It's how `now-playing` knows the ambient song.
+
+- `ended_song_id` is the song that just finished, or `null`. If it's the request that's `playing`, that request becomes `played` and the next waiting request starts. If nothing is waiting, ambient music starts (see Ambient music), and if there's none, the player is paused so Spotify doesn't pick its own songs. Reporting the same end twice is safe.
+- If no request is playing and an ambient song just ended, or the player says `"playing": false`, the first waiting request starts. So a request made during ambient music waits for the ambient song to finish.
+- If no request is playing, nothing is waiting, and the player is quiet, ambient music starts.
+- While the owner has paused the music, sync changes nothing.
+
+It returns the playing queue item, or `null`. 409 with a reason if the player can't take commands, for example `"The venue's player isn't open. Open it and click Start Player"`.
+
+**Skip, pause, resume.** All three need the venue's owner and return 409 when the player can't take commands.
+- `POST /sessions/{session_id}/player/skip` skips the playing request (status `skipped`) and starts the next one, or ambient music if none is waiting. With no request playing, it starts the first waiting request, or skips to the next ambient song. It returns the playing request, or `null`.
+- `POST /sessions/{session_id}/player/pause` returns `{ "paused": true }`. The music stays paused until resume or skip.
+- `POST /sessions/{session_id}/player/resume` returns `{ "paused": false }`.
+
+**`GET /sessions/{session_id}/now-playing`** needs no login. 404 if the session doesn't exist.
+
+```json
+{ "source": "request", "song": { ...song object }, "paused": false, "item_id": 7, "patron_id": 4, "requested_by": "Guest #4" }
+```
+
+`source` is `request` for a patron's (or the owner's) request, or `ambient` for the venue's music, using the song the player tab last reported. For ambient songs, `item_id`, `patron_id` and `requested_by` are `null`, and the song object only has what Spotify's player knows (no `genres`, `is_explicit` is `false`). It returns `null` when nothing is playing.
+
+Ending a session also pauses the player.
+
+### Ambient music
+
+What plays when nobody has requested anything. If the venue picked one of its Spotify playlists, the jukebox reads the playlist's songs (up to 500), shuffles them, and plays up to 50, **leaving out songs the venue already heard as ambient music** until every song has played. Then it starts over. If the playlist's songs can't be read, Spotify plays the playlist shuffled. If no playlist is picked, the jukebox makes a list of up to 50 songs, also skipping ones already heard: Spotify's `genre:` search for each of the venue's `allowed_genres`, plus songs that played at the venue before and are outside its `repeat_cooldown_minutes`. Explicit songs are left out if the venue doesn't allow them. With nothing to pick from, the player stays quiet and tries again every 30 seconds.
+
+| Route | Body | Response | Errors |
+|---|---|---|---|
+| `GET /venues/{venue_id}/spotify/playlists` | | `[{ "id": "...", "name": "Chill", "total_tracks": 20 }]` | 409 if Spotify isn't connected |
+| `GET /venues/{venue_id}/ambient` | | `{ "spotify_playlist_id": "...", "name": "Chill" }`, both `null` when none is picked | 404 `Venue not found` |
+| `PUT /venues/{venue_id}/ambient` | `{ "spotify_playlist_id": "..." }`, or `null` to go back to picked songs | Same as GET | 404 if the playlist isn't on the account or the venue doesn't exist, 409 if Spotify isn't connected |
+
+A new playlist starts the next time ambient music starts, not in the middle of what's playing.
+
+## Genres
+
+Spotify has no way to list or search genres, so the app keeps its own list in `src/capstone_digital_jukebox/data/genres.txt`, one lowercase name per line. Every name on it returned songs from Spotify's `genre:"…"` search when it was added. Both routes need an owner or admin.
+
+**`GET /genres?q=indie`** returns up to 20 listed genres containing the text, with ones starting with it first, for example `["indie folk", "indie mexicano", "indie pop", "indie rock", "indie soul", "indietronica"]`. A blank `q` returns `[]`. Case and extra spaces don't matter.
+
+**`GET /genres/check?name=math rock`** returns `{ "name": "math rock", "exists": true }`. `name` is cleaned up the way it would be saved (lowercase, single spaces). Listed genres are always `true`. Others are checked with one Spotify search, and the answer is remembered until the server restarts. 422 if `name` is missing, 503 if Spotify can't be reached.
+
+Allowed genres are saved with `PATCH /venues/{venue_id}/settings` (`allowed_genres`), the same as before. The settings page uses these two routes to build that list.
+
 ## Health check
 
 `GET /health` returns 200 with `{ "status": "ok" }`.
@@ -589,4 +663,5 @@ The device ID can change every time the player loads, so the page registers it a
 ## Current limitations
 
 - Sessions and queues are stored in the SQLite database and survive a server restart.
-- Songs come from Spotify when `MUSIC_PROVIDER=spotify`, otherwise from the fake provider.
+- Songs come from Spotify when `MUSIC_PROVIDER=spotify`, otherwise from the fake provider, which also uses a fake player that plays nothing.
+- `ambient_playlist_id` in the settings object is the internal ID. Use `GET /venues/{venue_id}/ambient` for the Spotify playlist.

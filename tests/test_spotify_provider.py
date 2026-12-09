@@ -141,3 +141,52 @@ def test_owner_adds_skip_genre_checks(calls):
 
     service.add_to_queue(session_id, "a1")
     assert calls["has_genre"] == []
+
+
+# ---------- when Spotify isn't there ----------
+
+from spotipy.exceptions import SpotifyException
+from capstone_digital_jukebox.providers.ProviderInterface import MusicUnavailableError
+from capstone_digital_jukebox.providers import SpotifyProvider as provider_module
+from capstone_digital_jukebox.spotify.client import SpotifyNotConnectedError
+
+
+def _fails_with(error):
+    def call(*args):
+        raise error
+    return call
+
+def test_spotify_errors_become_music_unavailable(calls, monkeypatch):
+    monkeypatch.setattr(song_catalog, "search", _fails_with(SpotifyException(503, -1, "down")))
+    with pytest.raises(MusicUnavailableError):
+        SpotifyProvider().search("locked out")
+
+def test_not_logged_in_becomes_music_unavailable(calls, monkeypatch):
+    monkeypatch.setattr(song_catalog, "get_track", _fails_with(SpotifyNotConnectedError()))
+    with pytest.raises(MusicUnavailableError, match="hasn't connected Spotify"):
+        SpotifyProvider().get_song("t1")
+
+def test_same_search_is_answered_from_the_cache(calls):
+    provider = SpotifyProvider()
+    provider.search("locked out")
+    provider.search("Locked  Out ")
+    assert calls["search"] == ["locked out"]
+
+def test_search_cache_runs_out(calls, monkeypatch):
+    provider = SpotifyProvider()
+    provider.search("locked out")
+    monkeypatch.setattr(provider_module, "SEARCH_CACHE_SECONDS", 0)
+    provider.search("locked out")
+    assert len(calls["search"]) == 2
+
+def test_genre_exists_asks_spotify_once(calls, monkeypatch):
+    asked = []
+    monkeypatch.setattr(song_catalog, "search", lambda query, limit=10: asked.append((query, limit)) or ["a hit"])
+    provider = SpotifyProvider()
+    assert provider.genre_exists("indie mexicano") is True
+    assert provider.genre_exists("indie mexicano") is True
+    assert asked == [('genre:"indie mexicano"', 1)]
+
+def test_genre_without_songs(calls, monkeypatch):
+    monkeypatch.setattr(song_catalog, "search", lambda query, limit=10: [])
+    assert SpotifyProvider().genre_exists("not a genre") is False

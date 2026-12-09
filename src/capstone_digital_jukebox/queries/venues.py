@@ -2,6 +2,7 @@
 
 import sqlite3
 from ._transaction import transaction
+from .songs import save_playlist
 Row = sqlite3.Row
 
 
@@ -160,3 +161,36 @@ def set_allowed_genres(db, venue_id: int, genres: list[str]) -> None:
         db.execute("delete from venue_allowed_genres where venue_id = ?", (venue_id,))
         db.executemany("insert into venue_allowed_genres (venue_id, genre) values (?, ?)",
                        [(venue_id, g) for g in cleaned])
+
+
+def get_ambient_playlist(db, venue_id: int) -> Row | None:
+    """
+    The Spotify playlist the venue plays when nobody has requested anything (spotify_playlist_id, name)
+
+    Args:
+        db (sqlite connection): The open db connection
+        venue_id: The venue to look up
+    """
+
+    return db.execute(
+        "select p.spotify_playlist_id, p.name from venue_settings vs "
+        "join playlists p on p.playlist_id = vs.ambient_playlist_id "
+        "where vs.venue_id = ? and p.spotify_playlist_id is not null", (venue_id,)).fetchone()
+
+
+def set_ambient_playlist(db, venue_id: int, spotify_playlist_id: str | None, name: str | None = None) -> None:
+    """
+    Pick the venue's ambient Spotify playlist, None goes back to generated ambient music.
+    Only the playlist is saved, not its songs, since Spotify plays it directly
+
+    Args:
+        db (sqlite connection): The open db connection
+        venue_id: The venue to update
+        spotify_playlist_id: Spotify's playlist ID, or None
+        name: The playlist's name
+    """
+
+    with transaction(db):
+        playlist_id = save_playlist(db, name or spotify_playlist_id, [], spotify_playlist_id) \
+            if spotify_playlist_id else None
+        update_settings(db, venue_id, ambient_playlist_id=playlist_id)
