@@ -1,0 +1,182 @@
+# Genre names for the settings page genre picker, one per line, lowercase.
+# Every name here returned songs from Spotify's genre:"..." search when it was added.
+# Owners can still add a genre that isn't listed, after GET /genres/check confirms Spotify knows it.
+acoustic pop
+adult standards
+afrobeats
+afropop
+album rock
+alternative dance
+alternative metal
+alternative r&b
+alternative rock
+amapiano
+ambient
+americana
+anime
+art pop
+art rock
+banda
+baroque
+bebop
+big band
+big room
+bluegrass
+blues
+blues rock
+bossa nova
+boy band
+brazilian funk
+britpop
+broadway
+cajun
+celtic
+chamber pop
+children's music
+chillhop
+chillwave
+christian music
+christmas
+city pop
+classic rock
+classic soul
+classical
+comedy
+conscious hip hop
+contemporary country
+contemporary r&b
+corrido
+country
+country rock
+cumbia
+dance pop
+dance rock
+dancehall
+deep house
+disco
+doo-wop
+downtempo
+dream pop
+drill
+drum and bass
+dubstep
+east coast hip hop
+easy listening
+edm
+electro house
+electronica
+electropop
+emo
+emo rap
+flamenco
+folk
+folk pop
+folk rock
+french house
+funk
+funk carioca
+gangster rap
+garage rock
+gospel
+grunge
+hard rock
+heavy metal
+hip hop
+house
+hyperpop
+idm
+indie folk
+indie mexicano
+indie pop
+indie rock
+indie soul
+indietronica
+irish folk
+italo disco
+j-pop
+j-rock
+jazz
+jazz fusion
+k-pop
+k-pop boy group
+k-pop girl group
+latin
+latin alternative
+latin hip hop
+latin pop
+latin rock
+lo-fi beats
+lounge
+mariachi
+melodic rap
+metal
+metalcore
+modern alternative rock
+modern country rock
+modern rock
+motown
+mpb
+neo mellow
+neo soul
+new romantic
+new wave
+norteno
+nu disco
+nu metal
+opera
+orchestral
+outlaw country
+permanent wave
+phonk
+piano rock
+pop
+pop punk
+pop rap
+pop rock
+pop soul
+post-grunge
+post-punk
+post-teen pop
+progressive house
+progressive rock
+psychedelic rock
+punk
+r&b
+ranchera
+rap
+reggae
+reggaeton
+regional mexican
+rock
+rock en espanol
+rockabilly
+roots reggae
+salsa
+samba
+sertanejo
+shoegaze
+singer-songwriter
+ska
+smooth jazz
+soft rock
+soul
+soundtrack
+southern hip hop
+stomp and holler
+surf rock
+swing
+synthpop
+tango
+tech house
+techno
+trance
+trap
+trip hop
+tropical house
+uk drill
+underground hip hop
+vaporwave
+video game music
+vocal jazz
+worship
+zydeco

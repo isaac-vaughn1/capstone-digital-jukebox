@@ -8,13 +8,15 @@ from capstone_digital_jukebox.models.QueueItem import QueueItemNotFoundError, It
 from capstone_digital_jukebox.models.Patron import PatronNotFoundError
 from capstone_digital_jukebox.models.Ban import PatronBannedError
 from capstone_digital_jukebox.models.VenueSettings import RequestRejectedError
+from capstone_digital_jukebox.providers.ProviderInterface import MusicUnavailableError
 
 queue_router = APIRouter()
 
+# plain def (not async) since it may ask Spotify about the song, see routes/songs.py
 @queue_router.post("/sessions/{session_id}/queue", status_code=201, response_model=QueueItemResponse)
-async def add_song_to_queue(session_id: int, request: AddSongRequest,
-                            queue_service: QueueService = Depends(get_queue_service),
-                            is_manager: bool = Depends(is_session_manager)):
+def add_song_to_queue(session_id: int, request: AddSongRequest,
+                      queue_service: QueueService = Depends(get_queue_service),
+                      is_manager: bool = Depends(is_session_manager)):
     try:
         # patrons need their client_token, the venue's owner can add songs without one
         queue_item = queue_service.add_to_queue(session_id, request.song_id, request.client_token,
@@ -32,6 +34,8 @@ async def add_song_to_queue(session_id: int, request: AddSongRequest,
         raise HTTPException(status_code=403, detail="You've been blocked at this venue")
     except RequestRejectedError as error:
         raise HTTPException(status_code=409, detail=str(error))
+    except MusicUnavailableError as error:
+        raise HTTPException(status_code=503, detail=str(error))
 
 @queue_router.get("/sessions/{session_id}/queue", response_model=list[QueueItemResponse])
 async def get_queue(session_id: int, queue_service: QueueService = Depends(get_queue_service)):

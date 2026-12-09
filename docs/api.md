@@ -69,10 +69,12 @@ Viewing a session and searching songs don't need a login (guests). Adding to the
 | `GET /venues/{venue_id}/spotify/playlists` | The Spotify account's playlists, for the ambient dropdown (owner) |
 | `GET /venues/{venue_id}/ambient` | The venue's ambient playlist (owner) |
 | `PUT /venues/{venue_id}/ambient` | Pick or clear the ambient playlist (owner) |
+| `GET /genres?q={text}` | Genre names containing the text, for the settings page (owner) |
+| `GET /genres/check?name={name}` | Whether Spotify has songs in a genre (owner) |
 
 ## Errors
 
-404 and 409 errors look like this:
+404, 409 and 503 errors look like this:
 
 ```json
 { "detail": "Session not found" }
@@ -396,6 +398,7 @@ With Spotify, this is Spotify's own track search: it matches titles, artists and
 |---|---|---|
 | 200 | Search ran | List of song objects. Empty (`[]`) if nothing matches or `q` is blank |
 | 422 | `q` is missing | Validation error, as shown under Errors |
+| 503 | Spotify can't be reached, is rate limiting, or isn't connected | `{ "detail": "Music search isn't available right now, try again in a minute" }` (or `"The venue hasn't connected Spotify yet"`) |
 
 ### Get one song
 
@@ -405,6 +408,7 @@ With Spotify, this is Spotify's own track search: it matches titles, artists and
 |---|---|---|
 | 200 | Song found | Song object |
 | 404 | No song has this ID | `{ "detail": "Song not found" }` |
+| 503 | Spotify can't be reached, is rate limiting, or isn't connected | `{ "detail": "Music search isn't available right now, try again in a minute" }` (or `"The venue hasn't connected Spotify yet"`) |
 
 ### Song provider
 
@@ -483,6 +487,7 @@ Use a `song_id` from `GET /songs?q=...`. `client_token` is the one from `POST /j
 | 409 | The session has ended | `{ "detail": "Session has already ended" }` |
 | 409 | The request breaks one of the venue's rules (see below) | `{ "detail": "<which rule>" }` |
 | 422 | The body is missing or has no `song_id`, or `session_id` is not an integer | Validation error, as shown under Errors |
+| 503 | Spotify can't be reached, is rate limiting, or isn't connected | `{ "detail": "Music search isn't available right now, try again in a minute" }` (or `"The venue hasn't connected Spotify yet"`) |
 
 Patron requests are checked against the venue's settings (see Venue settings). If one fails, the `detail` says which:
 
@@ -640,6 +645,16 @@ What plays when nobody has requested anything. If the venue picked one of its Sp
 | `PUT /venues/{venue_id}/ambient` | `{ "spotify_playlist_id": "..." }`, or `null` to go back to picked songs | Same as GET | 404 if the playlist isn't on the account or the venue doesn't exist, 409 if Spotify isn't connected |
 
 A new playlist starts the next time ambient music starts, not in the middle of what's playing.
+
+## Genres
+
+Spotify has no way to list or search genres, so the app keeps its own list in `src/capstone_digital_jukebox/data/genres.txt`, one lowercase name per line. Every name on it returned songs from Spotify's `genre:"…"` search when it was added. Both routes need an owner or admin.
+
+**`GET /genres?q=indie`** returns up to 20 listed genres containing the text, with ones starting with it first, for example `["indie folk", "indie mexicano", "indie pop", "indie rock", "indie soul", "indietronica"]`. A blank `q` returns `[]`. Case and extra spaces don't matter.
+
+**`GET /genres/check?name=math rock`** returns `{ "name": "math rock", "exists": true }`. `name` is cleaned up the way it would be saved (lowercase, single spaces). Listed genres are always `true`. Others are checked with one Spotify search, and the answer is remembered until the server restarts. 422 if `name` is missing, 503 if Spotify can't be reached.
+
+Allowed genres are saved with `PATCH /venues/{venue_id}/settings` (`allowed_genres`), the same as before. The settings page uses these two routes to build that list.
 
 ## Health check
 

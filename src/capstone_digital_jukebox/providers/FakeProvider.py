@@ -23,6 +23,9 @@ class FakeProvider(ProviderInterface):
                 return song
         return None
 
+    def genre_exists(self, genre: str) -> bool:
+        return any(genre in song.genres for song in self.songs)
+
     def search(self, query: str):
         # Return a list of fake songs for testing purposes
         query = query.strip().lower()

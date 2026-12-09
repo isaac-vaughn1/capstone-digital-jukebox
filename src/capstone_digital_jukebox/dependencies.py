@@ -30,6 +30,7 @@ from capstone_digital_jukebox.services.PlaybackService import PlaybackService, P
 from capstone_digital_jukebox.repositories.SqliteAmbientRepository import SqliteAmbientRepository
 from capstone_digital_jukebox.services.AmbientService import AmbientService
 from capstone_digital_jukebox import spotify
+from capstone_digital_jukebox.services.GenreService import GenreService, load_genres
 
 # MUSIC_PROVIDER=spotify in .env uses the real catalog and plays on the venue's Spotify player
 use_spotify = os.getenv("MUSIC_PROVIDER") == "spotify"
@@ -38,6 +39,7 @@ music_player = SpotifyPlayer() if use_spotify else FakePlayer()
 list_spotify_playlists = spotify.get_venue_playlists if use_spotify else (lambda: [])
 spotify_playlist_songs = spotify.get_playlist_songs if use_spotify else (lambda playlist_id: [])
 playback_state = PlaybackState()
+genre_list = load_genres()
 
 def get_music_provider() -> ProviderInterface:
     return music_provider
@@ -66,6 +68,9 @@ def get_settings_service(db = Depends(get_db)) -> SettingsService:
 
 def get_device_service(db = Depends(get_db)) -> DeviceService:
     return DeviceService(SqliteDeviceRepository(db))
+
+def get_genre_service() -> GenreService:
+    return GenreService(genre_list, music_provider)
 
 def get_ambient_service(db = Depends(get_db)) -> AmbientService:
     return AmbientService(SqliteAmbientRepository(db), SqliteSettingsRepository(db), music_provider,
