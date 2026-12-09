@@ -294,6 +294,30 @@ def test_ambient_starts_over_after_everything_played():
     assert box.playback.state.ambient_played.get(VENUE) is None
 
 
+# ---------- player reopened mid-request ----------
+
+def test_reopened_player_gets_the_request_again():
+    box = Jukebox(["fake-1"])
+    box.playback.sync(VENUE, playing=False)
+    box.playback.state.request_started.clear()  # as if it started a while ago
+    box.playback.sync(VENUE, playing=False, track=None)  # a fresh player has nothing loaded
+    assert box.player.commands == [("play", "fake-1", "dev"), ("play", "fake-1", "dev")]
+    assert box.playing() == "fake-1"
+
+def test_just_started_request_isnt_sent_twice():
+    box = Jukebox(["fake-1"])
+    box.playback.sync(VENUE, playing=False)
+    box.playback.sync(VENUE, playing=False, track=None)  # the player hasn't caught up yet
+    assert len(box.player.commands) == 1
+
+def test_no_replay_while_the_player_has_the_song():
+    box = Jukebox(["fake-1"])
+    box.playback.sync(VENUE, playing=False)
+    box.playback.state.request_started.clear()
+    box.playback.sync(VENUE, playing=False, track=_song("fake-1"))  # paused on it, not reopened
+    assert len(box.player.commands) == 1
+
+
 def test_one_song_history_doesnt_loop():
     # the "You May Die" bug: generated ambient music with one old song in the history
     box = Jukebox(ambient=True)

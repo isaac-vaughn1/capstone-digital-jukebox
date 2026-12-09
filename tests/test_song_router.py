@@ -62,3 +62,28 @@ def test_get_song_invalid_id():
     assert response.status_code == 404
     data = response.json()
     assert data["detail"] == "Song not found"
+
+
+from capstone_digital_jukebox.dependencies import get_music_provider
+from capstone_digital_jukebox.providers.FakeProvider import FakeProvider
+from capstone_digital_jukebox.providers.ProviderInterface import MusicUnavailableError
+
+
+class _DownProvider(FakeProvider):
+    # a music catalog that can't be reached
+    def search(self, query):
+        raise MusicUnavailableError("Music search isn't available right now, try again in a minute")
+
+    def get_song(self, song_id):
+        raise MusicUnavailableError("Music search isn't available right now, try again in a minute")
+
+
+def test_search_when_music_is_unavailable():
+    app.dependency_overrides[get_music_provider] = lambda: _DownProvider()
+    try:
+        response = client.get("/songs?q=locked")
+        assert response.status_code == 503
+        assert response.json()["detail"] == "Music search isn't available right now, try again in a minute"
+        assert client.get("/songs/abc").status_code == 503
+    finally:
+        app.dependency_overrides.pop(get_music_provider)

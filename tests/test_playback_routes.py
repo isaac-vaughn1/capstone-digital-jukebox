@@ -10,6 +10,7 @@ def player():
     # session IDs start at 1 in every test, so forget pauses and ambient timers from the last one
     dependencies.playback_state.paused_sessions.clear()
     dependencies.playback_state.ambient_wait_until.clear()
+    dependencies.playback_state.request_started.clear()
     yield dependencies.music_player
     dependencies.music_player.broken = False
 
