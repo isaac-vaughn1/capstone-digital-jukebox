@@ -85,12 +85,82 @@ function loadPatrons() {
                 "<td>" + escapeHtml(patron.display_name) + "</td>" +
                 "<td>" + escapeHtml(patron.status) + "</td>" +
                 "<td>" + new Date(patron.connected_at).toLocaleTimeString() + "</td>" +
-                // bans come in the next PR
-                "<td><button type=\"button\" class=\"small-button button-red\" disabled>Block</button></td>";
+                "<td><button type=\"button\" class=\"small-button button-red\" onclick=\"banPatron(" + patron.patron_id + ")\">Block</button></td>";
             body.appendChild(row);
         }
 
         table.style.display = "table";
+    });
+}
+
+function showBanAction(text) {
+    document.getElementById("ban-action").textContent = text;
+}
+
+// POST /sessions/{session_id}/patrons/{patron_id}/ban with the reason + length from the Blocked Patrons box
+function banPatron(patronId) {
+    var reason = document.getElementById("ban-reason").value.trim();
+    var minutes = document.getElementById("ban-length").value;
+
+    if (!confirm("Block this patron? They won't be able to join or request songs.")) {
+        return;
+    }
+
+    var body = { reason: reason || null, minutes: minutes ? Number(minutes) : null };
+    callApi("POST", "/sessions/" + currentSession.session_id + "/patrons/" + patronId + "/ban", body).then(function (result) {
+        if (result.ok) {
+            showBanAction(result.data.display_name + " was blocked.");
+            loadPatrons();
+            loadBans();
+        } else {
+            showBanAction("Couldn't block them: " + errorText(result));
+        }
+    });
+}
+
+// GET /venues/{venue_id}/bans and fill the Blocked Patrons table
+function loadBans() {
+    var message = document.getElementById("bans-message");
+    var table = document.getElementById("bans-table");
+    var body = document.getElementById("bans-body");
+
+    callApi("GET", "/venues/" + VENUE_ID + "/bans").then(function (result) {
+        if (!result.ok) {
+            message.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
+            table.style.display = "none";
+            return;
+        }
+
+        var bans = result.data;
+        if (bans.length === 0) {
+            message.textContent = "Nobody is blocked.";
+            table.style.display = "none";
+            return;
+        }
+
+        message.textContent = bans.length + " blocked:";
+        body.innerHTML = "";
+
+        for (var i = 0; i < bans.length; i++) {
+            var ban = bans[i];
+            var row = document.createElement("tr");
+            row.innerHTML =
+                "<td>" + escapeHtml(ban.display_name) + "</td>" +
+                "<td>" + escapeHtml(ban.reason) + "</td>" +
+                "<td>" + (ban.expires_at ? new Date(ban.expires_at).toLocaleString() : "Forever") + "</td>" +
+                "<td><button type=\"button\" class=\"small-button\" onclick=\"liftBan(" + ban.ban_id + ")\">Unblock</button></td>";
+            body.appendChild(row);
+        }
+
+        table.style.display = "table";
+    });
+}
+
+// DELETE /venues/{venue_id}/bans/{ban_id}
+function liftBan(banId) {
+    callApi("DELETE", "/venues/" + VENUE_ID + "/bans/" + banId).then(function (result) {
+        showBanAction(result.ok ? result.data.display_name + " was unblocked." : "Couldn't unblock: " + errorText(result));
+        loadBans();
     });
 }
 
@@ -145,6 +215,7 @@ function loadQueue() {
                 "<button type=\"button\" class=\"small-button\" onclick=\"moveItem(" + item.item_id + ", " + (i + 2) + ")\"" +
                     (isLast ? " disabled" : "") + ">&darr;</button> " +
                 "<button type=\"button\" class=\"small-button button-red\" onclick=\"removeItem(" + item.item_id + ")\">Remove</button>" +
+                (item.patron_id ? " <button type=\"button\" class=\"small-button button-red\" onclick=\"banPatron(" + item.patron_id + ")\">Block</button>" : "") +
                 "</td>";
             body.appendChild(row);
         }
@@ -271,6 +342,7 @@ function startDashboard() {
     }
 
     loadSession();
+    loadBans();
     // check the queue again every 10 seconds so new requests show up
     setInterval(loadQueue, 10000);
     setInterval(loadPatrons, 10000);

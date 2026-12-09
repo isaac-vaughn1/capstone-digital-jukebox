@@ -19,6 +19,8 @@ function showConnected() {
         if (result.ok && String(result.data.session_id) === String(sessionId)) {
             info.innerHTML = "<b>" + escapeHtml(result.data.venue_name || "The venue") + "</b> &mdash; you're <b>" +
                 escapeHtml(displayName) + "</b>";
+        } else if (result.status === 403) {
+            info.innerHTML = "<span class=\"error-text\">You've been blocked at this venue.</span>";
         } else {
             info.innerHTML = "<span class=\"error-text\">The session you joined has ended.</span> <a href=\"join.html\">Join again</a>.";
             localStorage.removeItem("sessionId");
