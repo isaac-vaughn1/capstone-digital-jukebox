@@ -6,6 +6,9 @@
 // using the page's hostname means a phone that opened http://192.168.x.x:5500 talks to http://192.168.x.x:8000
 var API_URL = "http://" + (window.location.hostname || "127.0.0.1") + ":8000";
 
+// how often the queue pages and the dashboard check the back end for changes (2 seconds)
+var REFRESH_MS = 2000;
+
 // turns seconds (181.0) into "3:01"
 function formatDuration(seconds) {
     var mins = Math.floor(seconds / 60);
@@ -55,27 +58,6 @@ function errorText(result) {
         return result.data.detail[0].msg;
     }
     return "Something went wrong (error " + result.status + ")";
-}
-
-// ---------- remembering which songs I requested ----------
-// the queue says who requested each song now (patron_id), this list is just for the My Requests box
-function getMyRequests() {
-    var saved = localStorage.getItem("myRequests");
-    if (saved) {
-        return JSON.parse(saved);
-    }
-    return [];
-}
-
-function saveMyRequest(queueItem) {
-    var list = getMyRequests();
-    list.push({
-        item_id: queueItem.item_id,
-        session_id: queueItem.session_id,
-        title: queueItem.song.title,
-        artist: queueItem.song.artist
-    });
-    localStorage.setItem("myRequests", JSON.stringify(list));
 }
 
 // so people cant put html in song names and break the page

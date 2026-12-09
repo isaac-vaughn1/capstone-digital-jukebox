@@ -36,6 +36,7 @@ Viewing a session and searching songs don't need a login (guests). Adding to the
 | `GET /songs/{song_id}` | Get one song |
 | `POST /sessions/{session_id}/queue` | Add a song to a session's queue |
 | `GET /sessions/{session_id}/queue` | View a session's queue |
+| `GET /sessions/{session_id}/my-requests` | View the songs a patron requested in a session |
 | `GET /health` | Health check |
 | `POST /auth/signup` | Make a patron or owner account |
 | `POST /auth/login` | Log in and get a token |
@@ -433,7 +434,7 @@ Each session has its own queue. The same song can be in a queue more than once, 
 | `item_id` | integer | Identifies this entry, not the song. Assigned by the database |
 | `session_id` | integer | The session the item belongs to |
 | `song` | object | A song object, as described under Songs |
-| `status` | string | `queued` while waiting, `removed` after an owner removes it |
+| `status` | string | `queued` while waiting, then `playing`, `played`, `skipped` or `removed`. `GET .../queue` only shows `queued` items |
 | `position` | integer or null | Place in line, 1 = next. `null` once it stops waiting |
 | `added_at` | string | UTC timestamp |
 | `patron_id` | integer or null | The patron who requested it. `null` when the venue added it |
@@ -487,6 +488,19 @@ Returns only items with status `queued`, in line order (`position`).
 | 422 | `session_id` is not an integer | Validation error, as shown under Errors |
 
 An ended session's queue can still be viewed, but it's empty. Ending a session removes the waiting songs. Songs cannot be added to it.
+
+### View my requests
+
+`GET /sessions/{session_id}/my-requests?client_token=q9Vd2kX7pLm3RzT0aB4yWg`
+
+`client_token` is the one from `POST /join/{code}`. Returns every song that patron requested in this session, newest first, with any status, so a patron can see whether their song is waiting, playing, played, skipped or removed. `position` is only filled in while the song is `queued`.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Requests returned | List of queue item objects, empty (`[]`) if they haven't requested anything |
+| 403 | `client_token` doesn't match a patron in this session | `{ "detail": "Join the session to see your requests" }` |
+| 404 | No session has this ID | `{ "detail": "Session not found" }` |
+| 422 | `client_token` is missing or the wrong length, or `session_id` is not an integer | Validation error, as shown under Errors |
 
 ### Remove a song from the queue
 

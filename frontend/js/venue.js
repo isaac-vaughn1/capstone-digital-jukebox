@@ -6,6 +6,11 @@ var VENUE_ID = null;
 // the session we are showing right now (null if there isnt one)
 var currentSession = null;
 
+// what the queue and patrons tables showed last time, so the 2 second refresh only redraws when something changed
+// (redrawing every time would reset the buttons while the owner is clicking them)
+var lastQueueJson = null;
+var lastPatronsJson = null;
+
 function showSession() {
     var status = document.getElementById("session-status");
     var qr = document.getElementById("qr-code");
@@ -57,6 +62,7 @@ function loadPatrons() {
     if (!currentSession || !currentSession.is_active) {
         message.textContent = "Start a session to see who's connected.";
         table.style.display = "none";
+        lastPatronsJson = null;
         return;
     }
 
@@ -64,10 +70,16 @@ function loadPatrons() {
         if (!result.ok) {
             message.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
             table.style.display = "none";
+            lastPatronsJson = null;
             return;
         }
 
         var patrons = result.data;
+        var json = JSON.stringify(patrons);
+        if (json === lastPatronsJson) {
+            return; // nothing changed
+        }
+        lastPatronsJson = json;
         if (patrons.length === 0) {
             message.textContent = "Nobody has joined yet.";
             table.style.display = "none";
@@ -174,6 +186,7 @@ function loadQueue() {
     if (!currentSession || !currentSession.is_active) {
         message.textContent = "Start a session to see the queue.";
         table.style.display = "none";
+        lastQueueJson = null;
         return;
     }
 
@@ -181,10 +194,16 @@ function loadQueue() {
         if (!result.ok) {
             message.innerHTML = "<span class=\"error-text\">" + escapeHtml(errorText(result)) + "</span>";
             table.style.display = "none";
+            lastQueueJson = null;
             return;
         }
 
         var items = result.data;
+        var json = JSON.stringify(items);
+        if (json === lastQueueJson) {
+            return; // nothing changed
+        }
+        lastQueueJson = json;
         if (items.length === 0) {
             message.textContent = "Nobody has requested anything yet.";
             table.style.display = "none";
@@ -343,9 +362,9 @@ function startDashboard() {
 
     loadSession();
     loadBans();
-    // check the queue again every 10 seconds so new requests show up
-    setInterval(loadQueue, 10000);
-    setInterval(loadPatrons, 10000);
+    // check the queue and patrons again every couple of seconds so new requests show up
+    setInterval(loadQueue, REFRESH_MS);
+    setInterval(loadPatrons, REFRESH_MS);
 }
 
 // ask the back end first so a venue that just got approved shows as approved

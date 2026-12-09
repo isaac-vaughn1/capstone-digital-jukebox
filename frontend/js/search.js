@@ -115,7 +115,6 @@ function requestSong(songId, button) {
         button.disabled = false;
 
         if (result.ok) {
-            saveMyRequest(result.data);
             message.innerHTML = "<span class=\"good-text\"><b>" + escapeHtml(result.data.song.title) +
                 "</b> was added to the queue!</span> <a href=\"queue.html\">See the queue</a>";
         } else {

@@ -57,14 +57,14 @@
             </table>
 
             <!-- "Requested By" uses requested_by from the queue (shows "You" for my own requests).
-                 the server cant tell the page when the queue changes, so the page just re-checks every 10 seconds -->
+                 the server cant tell the page when the queue changes, so the page just re-checks every 2 seconds -->
         </div>
 
         <!-- my requests -->
         <div class="box">
             <h2>My Requests</h2>
 
-            <!-- filled in by js/queue.js. the list of what I requested is saved in the browser (see api.js) -->
+            <!-- filled in by js/queue.js using GET /sessions/{session_id}/my-requests (with my client_token) -->
             <p id="my-requests-message">You haven't requested anything yet.</p>
 
             <table id="my-requests-table" style="display: none;">
@@ -78,13 +78,6 @@
                 <tbody id="my-requests-body">
                 </tbody>
             </table>
-
-            <!-- im waitting on back end -->
-            <!-- the queue endpoint only gives back songs that are still "queued", so once a song plays / gets
-                 skipped / removed we cant tell which one happened. list_patron_requests(patron_id) in
-                 queries/queue.py would fix this but has no endpoint yet.
-                 statuses can be: requested, awaiting_payment, queued, playing, played, skipped, removed, rejected -->
-            <div class="waiting">waiting for back end to be coded</div>
 
             <a class="button" href="search.html">Request Another Song</a>
         </div>

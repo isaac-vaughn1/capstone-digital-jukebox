@@ -53,6 +53,18 @@ class QueueService:
   
         return self._waiting(session_id)
 
+    def list_my_requests(self, session_id: int, client_token: str) -> list[QueueItem]:
+        """Every song this patron asked for in this session (any status), newest first"""
+        session = self.session_repo.get(session_id)
+        if not session:
+            raise SessionNotFoundError(f"No session {session_id}.")
+        patron = self.patron_repo.find_by_token(session_id, client_token) if self.patron_repo else None
+        if patron is None:
+            raise PatronNotFoundError(f"No patron with that token in session {session_id}.")
+
+        mine = [item for item in self.queue_repo.list_by_session(session_id) if item.patron_id == patron.patron_id]
+        return sorted(mine, key=lambda item: (item.added_at, item.item_id), reverse=True)
+
     def get_next_queue_item(self, session_id: int):
         session = self.session_repo.get(session_id)
         if not session:
