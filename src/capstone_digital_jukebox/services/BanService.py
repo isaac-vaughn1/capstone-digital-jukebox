@@ -36,4 +36,17 @@ class BanService:
         if ban is None or ban.venue_id != venue_id or not ban.is_active:
             raise BanNotFoundError(f"No active ban {ban_id} at venue {venue_id}.")
         self.ban_repo.lift(ban_id)
+        self._reconnect(ban)
         return self.ban_repo.get(ban_id)
+
+    def _reconnect(self, ban: Ban) -> None:
+        """Put the patron back on the connected list if their session is still going and nothing else bans them"""
+        patron = self.patron_repo.get(ban.patron_id) if ban.patron_id else None
+        if patron is None:
+            return
+        session = self.session_repo.get(patron.session_id)
+        if session is None or not session.is_active:
+            return
+        if self.ban_repo.is_banned(ban.venue_id, patron.user_id, patron.client_token):
+            return  # they have another ban
+        self.patron_repo.save(patron)

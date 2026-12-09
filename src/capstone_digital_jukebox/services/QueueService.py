@@ -139,6 +139,8 @@ class QueueService:
             raise PatronNotFoundError(f"No patron with that token in session {session.session_id}.")
         if self.ban_repo and self.ban_repo.is_banned(session.venue_id, patron.user_id, patron.client_token):
             raise PatronBannedError(f"Patron {patron.patron_id} is blocked at venue {session.venue_id}.")
+        if patron.status == "disconnected":  # back after a ban ended, show them as connected again
+            self.patron_repo.save(patron)
         return patron.patron_id
 
     def _waiting_item(self, session_id: int, item_id: int) -> QueueItem:

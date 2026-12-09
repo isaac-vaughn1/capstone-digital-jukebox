@@ -161,6 +161,7 @@ function liftBan(banId) {
     callApi("DELETE", "/venues/" + VENUE_ID + "/bans/" + banId).then(function (result) {
         showBanAction(result.ok ? result.data.display_name + " was unblocked." : "Couldn't unblock: " + errorText(result));
         loadBans();
+        loadPatrons();
     });
 }
 

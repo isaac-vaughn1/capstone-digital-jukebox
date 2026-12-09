@@ -1,5 +1,5 @@
 from capstone_digital_jukebox.auth import make_token
-from capstone_digital_jukebox.queries import accounts
+from capstone_digital_jukebox.queries import accounts, moderation
 
 
 def _start(client, venue_id):
@@ -127,3 +127,19 @@ def test_guest_needs_token_to_request(client, venue_id):
     session_id, _ = _start(client, venue_id)
     response = _as_guest(client, "POST", f"/sessions/{session_id}/queue", json={"song_id": "fake-1"})
     assert response.status_code == 403
+
+def test_lift_ban_reconnects_patron(client, venue_id):
+    session_id, _, joined = _joined(client, venue_id)
+    ban_id = _ban(client, session_id, joined["patron_id"]).json()["ban_id"]
+    client.delete(f"/venues/{venue_id}/bans/{ban_id}")
+    patrons = client.get(f"/sessions/{session_id}/patrons").json()
+    assert [p["patron_id"] for p in patrons] == [joined["patron_id"]]
+
+def test_expired_ban_reconnects_on_request(client, db, venue_id):
+    session_id, _, joined = _joined(client, venue_id)
+    ban_id = _ban(client, session_id, joined["patron_id"], minutes=60).json()["ban_id"]
+    moderation.lift_ban(db, ban_id)  # same as the hour running out
+    assert client.get(f"/sessions/{session_id}/patrons").json() == []
+    assert _request(client, session_id, joined["client_token"]).status_code == 201
+    patrons = client.get(f"/sessions/{session_id}/patrons").json()
+    assert [p["patron_id"] for p in patrons] == [joined["patron_id"]]
