@@ -31,7 +31,7 @@ def get_session_service(db = Depends(get_db)) -> SessionService:
 
 def get_queue_service(db = Depends(get_db)) -> QueueService:
     return QueueService(SqliteQueueRepository(db), SqliteSessionRepository(db), music_provider,
-                        SqlitePatronRepository(db), SqliteBanRepository(db))
+                        SqlitePatronRepository(db), SqliteBanRepository(db), SqliteSettingsRepository(db))
 
 def get_auth_service(db = Depends(get_db)) -> AuthService:
     return AuthService(SqliteUserRepository(db), SqliteVenueRepository(db))

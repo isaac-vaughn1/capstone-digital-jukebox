@@ -7,6 +7,7 @@ from capstone_digital_jukebox.models.Session import SessionNotFoundError, Sessio
 from capstone_digital_jukebox.models.QueueItem import QueueItemNotFoundError, ItemNotWaitingError
 from capstone_digital_jukebox.models.Patron import PatronNotFoundError
 from capstone_digital_jukebox.models.Ban import PatronBannedError
+from capstone_digital_jukebox.models.VenueSettings import RequestRejectedError
 
 queue_router = APIRouter()
 
@@ -29,7 +30,9 @@ async def add_song_to_queue(session_id: int, request: AddSongRequest,
         raise HTTPException(status_code=409, detail="Session has already ended")
     except PatronBannedError:
         raise HTTPException(status_code=403, detail="You've been blocked at this venue")
-    
+    except RequestRejectedError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+
 @queue_router.get("/sessions/{session_id}/queue", response_model=list[QueueItemResponse])
 async def get_queue(session_id: int, queue_service: QueueService = Depends(get_queue_service)):
     try:
