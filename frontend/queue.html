@@ -22,17 +22,8 @@
         <div class="box now-playing">
             <h2>Now Playing</h2>
 
-            <!-- im waitting on back end -->
-            <!-- now_playing(queue_id) in queries/queue.py, no endpoint yet.
-                 fields: title, artist, duration_seconds, album_art_url.
-                 if nothing is playing, sessions.status is 'ambient' so show the ambient playlist message instead
-                 ('playing_request' = a patron's song is on) -->
-            <div class="waiting">waiting for back end to be coded</div>
-
-            <p>
-                <span id="now-playing-title">Song Title</span> &mdash;
-                <span id="now-playing-artist">Artist Name</span>
-            </p>
+            <!-- filled in by js/queue.js using GET /sessions/{session_id}/now-playing -->
+            <p id="now-playing">Nothing yet.</p>
         </div>
 
         <!-- up next -->

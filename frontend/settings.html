@@ -69,14 +69,14 @@
                 </label>
 
                 <h3>Default Playlist</h3>
-                <p class="note">This plays when nobody has requested anything (ambient mode).</p>
-                <!-- im waitting on back end -->
-                <!-- venue_settings.ambient_playlist_id. options come from list_playlists() (playlist_id + name) -->
-                <div class="waiting">waiting for back end to be coded</div>
+                <p class="note">This plays when nobody has requested anything (ambient mode). With no playlist,
+                    the jukebox picks songs from your allowed genres and songs people requested here before.</p>
+                <!-- options come from GET /venues/{venue_id}/spotify/playlists, saved with PUT /venues/{venue_id}/ambient -->
                 <label for="ambient_playlist_id">Playlist</label>
                 <select id="ambient_playlist_id" name="ambient_playlist_id">
-                    <option value="">(none)</option>
+                    <option value="">None (pick songs for me)</option>
                 </select>
+                <p id="playlist-message" class="note"></p>
 
                 <br>
                 <button type="submit">Save Settings</button>

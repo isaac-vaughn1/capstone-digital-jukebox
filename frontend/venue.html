@@ -64,13 +64,12 @@
         <div class="box now-playing">
             <h2>Now Playing</h2>
 
-            <!-- im waitting on back end -->
-            <!-- now_playing(queue_id) in queries/queue.py: title, artist, duration_seconds -->
-            <div class="waiting">waiting for back end to be coded</div>
-
-            <!-- im waitting on back end -->
-            <!-- advance_queue(queue_id, end_status="skipped") in queries/queue.py, no endpoint yet -->
-            <button type="button">Skip Song</button>
+            <!-- filled in by js/venue.js using GET /sessions/{session_id}/now-playing -->
+            <p id="dash-now-playing">Nothing</p>
+            <button type="button" class="small-button" onclick="playerCommand('skip')">Skip</button>
+            <button type="button" class="small-button" onclick="playerCommand('pause')">Pause</button>
+            <button type="button" class="small-button" onclick="playerCommand('resume')">Resume</button>
+            <p id="player-action" class="note"></p>
         </div>
 
         <!-- queue management -->

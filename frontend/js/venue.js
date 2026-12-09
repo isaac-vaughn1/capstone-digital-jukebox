@@ -356,6 +356,45 @@ function connectSpotify() {
     });
 }
 
+// GET /sessions/{session_id}/now-playing
+function loadNowPlaying() {
+    var nowPlaying = document.getElementById("dash-now-playing");
+    if (!currentSession || !currentSession.is_active) {
+        nowPlaying.textContent = "Nothing";
+        return;
+    }
+    callApi("GET", "/sessions/" + currentSession.session_id + "/now-playing").then(function (result) {
+        if (!result.ok) {
+            return;
+        }
+        if (!result.data) {
+            nowPlaying.textContent = "Nothing";
+            return;
+        }
+        var now = result.data;
+        var from = now.source === "ambient" ? "ambient music" : "requested by " + (now.requested_by || "you");
+        nowPlaying.innerHTML = "<b>" + escapeHtml(now.song.title) + "</b> &mdash; " + escapeHtml(now.song.artist) +
+            " <i>(" + escapeHtml(from) + (now.paused ? ", paused" : "") + ")</i>";
+    });
+}
+
+// POST /sessions/{session_id}/player/skip, /pause or /resume
+function playerCommand(command) {
+    var action = document.getElementById("player-action");
+    if (!currentSession || !currentSession.is_active) {
+        action.textContent = "Start a session first.";
+        return;
+    }
+    action.textContent = "";
+    callApi("POST", "/sessions/" + currentSession.session_id + "/player/" + command).then(function (result) {
+        if (!result.ok) {
+            action.textContent = errorText(result);
+        }
+        loadNowPlaying();
+        loadQueue();
+    });
+}
+
 // GET /venues/{venue_id}/player
 function loadPlayerStatus() {
     callApi("GET", "/venues/" + VENUE_ID + "/player").then(function (result) {
@@ -413,6 +452,7 @@ function startDashboard() {
     setInterval(loadQueue, REFRESH_MS);
     setInterval(loadPatrons, REFRESH_MS);
     setInterval(loadPlayerStatus, REFRESH_MS);
+    setInterval(loadNowPlaying, REFRESH_MS);
     window.addEventListener("focus", loadSpotifyStatus);
 }
 

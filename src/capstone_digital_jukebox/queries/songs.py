@@ -207,3 +207,23 @@ def delete_playlist(db, playlist_id: int) -> None:
     """
 
     db.execute("delete from playlists where playlist_id = ?", (playlist_id,))
+
+
+def ambient_history(db, venue_id: int, cooldown_minutes: int, explicit_allowed: bool, limit: int = 50) -> list[str]:
+    """
+    Song IDs that played at this venue before, most played first, for generated ambient music.
+    Skips songs inside the repeat cooldown, and explicit songs if the venue doesn't allow them
+
+    Args:
+        db (sqlite connection): The open db connection
+        venue_id: The venue to look up
+        cooldown_minutes: Leave out songs that played this recently
+        explicit_allowed: False leaves out explicit songs
+        limit: How many songs to return
+    """
+
+    return [r[0] for r in db.execute(
+        "select p.song_id from v_song_plays p join songs s on s.song_id = p.song_id "
+        "where p.venue_id = ? and p.last_played_at <= datetime('now', ?) and (? or s.is_explicit = 0) "
+        "order by p.plays desc, p.last_played_at desc limit ?",
+        (venue_id, f"-{int(cooldown_minutes)} minutes", int(explicit_allowed), limit))]
