@@ -4,6 +4,7 @@ from capstone_digital_jukebox.models.User import User
 from capstone_digital_jukebox.models.Session import SessionNotFoundError, SessionAlreadyEndedError
 from capstone_digital_jukebox.services.PatronService import PatronService
 from capstone_digital_jukebox.schemas.PatronSchema import JoinRequest, JoinResponse, PatronResponse
+from capstone_digital_jukebox.models.Ban import PatronBannedError
 
 patron_router = APIRouter()
 
@@ -17,6 +18,8 @@ async def join_session(code: str, request: JoinRequest | None = None,
         raise HTTPException(status_code=404, detail="That join code doesn't match a session")
     except SessionAlreadyEndedError:
         raise HTTPException(status_code=409, detail="That session has ended")
+    except PatronBannedError:
+        raise HTTPException(status_code=403, detail="You've been blocked at this venue")
     return JoinResponse(session_id=session.session_id, venue_id=session.venue_id, venue_name=session.venue_name,
                         patron_id=patron.patron_id, client_token=patron.client_token,
                         display_name=patron.display_name)

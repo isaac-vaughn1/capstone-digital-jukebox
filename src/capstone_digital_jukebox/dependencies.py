@@ -29,7 +29,7 @@ def get_session_service(db = Depends(get_db)) -> SessionService:
 
 def get_queue_service(db = Depends(get_db)) -> QueueService:
     return QueueService(SqliteQueueRepository(db), SqliteSessionRepository(db), music_provider,
-                        SqlitePatronRepository(db))
+                        SqlitePatronRepository(db), SqliteBanRepository(db))
 
 def get_auth_service(db = Depends(get_db)) -> AuthService:
     return AuthService(SqliteUserRepository(db), SqliteVenueRepository(db))
@@ -38,7 +38,7 @@ def get_venue_service(db = Depends(get_db)) -> VenueService:
     return VenueService(SqliteVenueRepository(db))
 
 def get_patron_service(db = Depends(get_db)) -> PatronService:
-    return PatronService(SqlitePatronRepository(db), SqliteSessionRepository(db))
+    return PatronService(SqlitePatronRepository(db), SqliteSessionRepository(db), SqliteBanRepository(db))
 
 def get_ban_service(db = Depends(get_db)) -> BanService:
     return BanService(SqliteBanRepository(db), SqlitePatronRepository(db), SqliteSessionRepository(db))
@@ -79,6 +79,18 @@ def require_session_manager(session_id: int,
     except NotVenueOwnerError:
         raise HTTPException(status_code=403, detail="You can only manage your own venue")
     return user
+
+def is_session_manager(session_id: int,
+                       user: User | None = Depends(get_current_user),
+                       venue_service: VenueService = Depends(get_venue_service)) -> bool:
+    """True for this session's venue owner (or an admin), False for everyone else. Never raises"""
+    if user is None or user.role not in ("owner", "admin"):
+        return False
+    try:
+        venue_service.check_can_manage_session(user, session_id)
+        return True
+    except NotVenueOwnerError:
+        return False
 
 def require_venue_manager(venue_id: int,
                           user: User = Depends(require_role("owner", "admin")),
