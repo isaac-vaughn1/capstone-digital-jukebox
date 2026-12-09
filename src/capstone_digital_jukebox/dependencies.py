@@ -16,6 +16,8 @@ from capstone_digital_jukebox.providers.FakeProvider import FakeProvider
 from capstone_digital_jukebox.models.Venue import NotVenueOwnerError
 from capstone_digital_jukebox.repositories.SqlitePatronRepository import SqlitePatronRepository
 from capstone_digital_jukebox.services.PatronService import PatronService
+from capstone_digital_jukebox.repositories.SqliteBanRepository import SqliteBanRepository
+from capstone_digital_jukebox.services.BanService import BanService
 
 music_provider = FakeProvider()
 
@@ -37,6 +39,9 @@ def get_venue_service(db = Depends(get_db)) -> VenueService:
 
 def get_patron_service(db = Depends(get_db)) -> PatronService:
     return PatronService(SqlitePatronRepository(db), SqliteSessionRepository(db))
+
+def get_ban_service(db = Depends(get_db)) -> BanService:
+    return BanService(SqliteBanRepository(db), SqlitePatronRepository(db), SqliteSessionRepository(db))
 
 
 bearer = HTTPBearer(auto_error=False)
@@ -71,6 +76,16 @@ def require_session_manager(session_id: int,
     """The logged in owner of this session's venue (or an admin)"""
     try:
         venue_service.check_can_manage_session(user, session_id)
+    except NotVenueOwnerError:
+        raise HTTPException(status_code=403, detail="You can only manage your own venue")
+    return user
+
+def require_venue_manager(venue_id: int,
+                          user: User = Depends(require_role("owner", "admin")),
+                          venue_service: VenueService = Depends(get_venue_service)) -> User:
+    """The logged in owner of this venue (or an admin)"""
+    try:
+        venue_service.check_can_manage(user, venue_id)
     except NotVenueOwnerError:
         raise HTTPException(status_code=403, detail="You can only manage your own venue")
     return user
