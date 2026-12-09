@@ -16,6 +16,27 @@ var STATUS_TEXT = {
     awaiting_payment: "Waiting for payment"
 };
 
+// GET /sessions/{session_id}/now-playing. a request, the venue's ambient music, or null for silence
+function loadNowPlaying() {
+    callApi("GET", "/sessions/" + encodeURIComponent(sessionId) + "/now-playing").then(function (result) {
+        var nowPlaying = document.getElementById("now-playing");
+        if (!result.ok) {
+            return;
+        }
+        if (!result.data) {
+            nowPlaying.textContent = "Nothing playing right now.";
+            return;
+        }
+        var now = result.data;
+        var from = "the venue's music";
+        if (now.source === "request") {
+            from = "requested by " + (String(now.patron_id) === String(myPatronId) ? "you" : (now.requested_by || "the venue"));
+        }
+        nowPlaying.innerHTML = "<b>" + escapeHtml(now.song.title) + "</b> &mdash; " + escapeHtml(now.song.artist) +
+            " <i>(" + escapeHtml(from) + ")</i>";
+    });
+}
+
 // GET /sessions/{session_id}/queue
 function loadQueue() {
     var message = document.getElementById("queue-message");
@@ -36,6 +57,7 @@ function loadQueue() {
 
         var items = result.data;
         loadMyRequests();
+        loadNowPlaying();
 
         if (items.length === 0) {
             message.innerHTML = "The queue is empty. <a href=\"search.html\">Request a song!</a>";

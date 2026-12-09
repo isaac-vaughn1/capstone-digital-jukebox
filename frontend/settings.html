@@ -54,14 +54,15 @@
                 </label>
 
                 <h3>Allowed Genres</h3>
-                <p class="note">If you don't check any, every genre is allowed.</p>
-                <!-- saved as allowed_genres (venue_allowed_genres table). these should match Spotify's genre names.
-                     note: the fake test songs are all "fake genre", so checking any box here blocks them -->
-                <label class="checkbox-label"><input type="checkbox" name="genres" value="rock"> Rock</label>
-                <label class="checkbox-label"><input type="checkbox" name="genres" value="pop"> Pop</label>
-                <label class="checkbox-label"><input type="checkbox" name="genres" value="country"> Country</label>
-                <label class="checkbox-label"><input type="checkbox" name="genres" value="hip hop"> Hip Hop</label>
-                <label class="checkbox-label"><input type="checkbox" name="genres" value="other"> Other</label>
+                <p class="note">Leave this empty to allow every genre.</p>
+                <!-- saved as allowed_genres (venue_allowed_genres table). js/settings.js searches our genre list with
+                     GET /genres?q= and checks names that aren't on it with GET /genres/check.
+                     note: the fake test songs are all "fake genre", so adding any other genre blocks them -->
+                <div id="genre-tags"></div>
+                <label for="genre-search">Add a genre</label>
+                <input type="text" id="genre-search" placeholder="type a genre, like indie" autocomplete="off">
+                <div id="genre-results"></div>
+                <p id="genre-message" class="note"></p>
 
                 <!-- venue_settings.allow_untagged_songs (0 or 1, default 1) - songs spotify has no genre for -->
                 <label class="checkbox-label">
@@ -69,14 +70,14 @@
                 </label>
 
                 <h3>Default Playlist</h3>
-                <p class="note">This plays when nobody has requested anything (ambient mode).</p>
-                <!-- im waitting on back end -->
-                <!-- venue_settings.ambient_playlist_id. options come from list_playlists() (playlist_id + name) -->
-                <div class="waiting">waiting for back end to be coded</div>
+                <p class="note">This plays when nobody has requested anything (ambient mode). With no playlist,
+                    the jukebox picks songs from your allowed genres and songs people requested here before.</p>
+                <!-- options come from GET /venues/{venue_id}/spotify/playlists, saved with PUT /venues/{venue_id}/ambient -->
                 <label for="ambient_playlist_id">Playlist</label>
                 <select id="ambient_playlist_id" name="ambient_playlist_id">
-                    <option value="">(none)</option>
+                    <option value="">None (pick songs for me)</option>
                 </select>
+                <p id="playlist-message" class="note"></p>
 
                 <br>
                 <button type="submit">Save Settings</button>
