@@ -1,3 +1,4 @@
+import os
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from capstone_digital_jukebox.auth import read_token
@@ -20,8 +21,10 @@ from capstone_digital_jukebox.repositories.SqliteBanRepository import SqliteBanR
 from capstone_digital_jukebox.services.BanService import BanService
 from capstone_digital_jukebox.repositories.SqliteSettingsRepository import SqliteSettingsRepository
 from capstone_digital_jukebox.services.SettingsService import SettingsService
+from capstone_digital_jukebox.providers.SpotifyProvider import SpotifyProvider
 
-music_provider = FakeProvider()
+# MUSIC_PROVIDER=spotify in .env uses the real catalog
+music_provider = SpotifyProvider() if os.getenv("MUSIC_PROVIDER") == "spotify" else FakeProvider()
 
 def get_music_provider() -> ProviderInterface:
     return music_provider

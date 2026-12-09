@@ -3,6 +3,22 @@ from spotipy.exceptions import SpotifyException
 from .client import get_client
 
 
+#normalized song data for the frontend/db
+def _song_dict(item: dict) -> dict:
+    return {
+        "song_id": item["id"],
+        "uri": item["uri"],
+        "title": item["name"],
+        "artist": ", ".join(a["name"] for a in item["artists"]),
+        "primary_artist": item["artists"][0]["name"] if item["artists"] else None,
+        "primary_artist_id": item["artists"][0]["id"] if item["artists"] else None,
+        "album": item["album"]["name"],
+        "duration_ms": item["duration_ms"],
+        "explicit_flag": item["explicit"],
+        "album_art_url": item["album"]["images"][0]["url"] if item["album"]["images"] else None,
+    }
+
+
 #searches spotify's catalog and returns normalized song data for the frontend/db
 def search(query: str, limit: int = 10) -> list[dict]:
     #avoid unnecessary api calls on empty or whitespace-only searches
@@ -12,23 +28,21 @@ def search(query: str, limit: int = 10) -> list[dict]:
     sp = get_client()
     try:
         results = sp.search(q=query, type="track", limit=limit, market="US")
-        items = results.get("tracks", {}).get("items", [])
-        return [
-            {
-                "song_id": item["id"],
-                "uri": item["uri"],
-                "title": item["name"],
-                "artist": ", ".join(a["name"] for a in item["artists"]),
-                "primary_artist_id": item["artists"][0]["id"] if item["artists"] else None,
-                "album": item["album"]["name"],
-                "duration_ms": item["duration_ms"],
-                "explicit_flag": item["explicit"],
-                "album_art_url": item["album"]["images"][0]["url"] if item["album"]["images"] else None,
-            }
-            for item in items
-        ]
+        return [_song_dict(item) for item in results.get("tracks", {}).get("items", [])]
     except SpotifyException as e:
         logging.error(f"Spotify search failed for '{query}' (HTTP {e.http_status}): {e.msg}")
+        raise
+
+
+#one track by id, None if spotify doesn't know it
+def get_track(track_id: str) -> dict | None:
+    sp = get_client()
+    try:
+        return _song_dict(sp.track(track_id, market="US"))
+    except SpotifyException as e:
+        if e.http_status in (400, 404):
+            return None
+        logging.error(f"Failed to fetch track {track_id} (HTTP {e.http_status}): {e.msg}")
         raise
 
 
