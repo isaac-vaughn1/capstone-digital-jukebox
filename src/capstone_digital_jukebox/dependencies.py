@@ -1,3 +1,4 @@
+import os
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from capstone_digital_jukebox.auth import read_token
@@ -16,8 +17,16 @@ from capstone_digital_jukebox.providers.FakeProvider import FakeProvider
 from capstone_digital_jukebox.models.Venue import NotVenueOwnerError
 from capstone_digital_jukebox.repositories.SqlitePatronRepository import SqlitePatronRepository
 from capstone_digital_jukebox.services.PatronService import PatronService
+from capstone_digital_jukebox.repositories.SqliteBanRepository import SqliteBanRepository
+from capstone_digital_jukebox.services.BanService import BanService
+from capstone_digital_jukebox.repositories.SqliteSettingsRepository import SqliteSettingsRepository
+from capstone_digital_jukebox.services.SettingsService import SettingsService
+from capstone_digital_jukebox.providers.SpotifyProvider import SpotifyProvider
+from capstone_digital_jukebox.repositories.SqliteDeviceRepository import SqliteDeviceRepository
+from capstone_digital_jukebox.services.DeviceService import DeviceService
 
-music_provider = FakeProvider()
+# MUSIC_PROVIDER=spotify in .env uses the real catalog
+music_provider = SpotifyProvider() if os.getenv("MUSIC_PROVIDER") == "spotify" else FakeProvider()
 
 def get_music_provider() -> ProviderInterface:
     return music_provider
@@ -27,7 +36,7 @@ def get_session_service(db = Depends(get_db)) -> SessionService:
 
 def get_queue_service(db = Depends(get_db)) -> QueueService:
     return QueueService(SqliteQueueRepository(db), SqliteSessionRepository(db), music_provider,
-                        SqlitePatronRepository(db))
+                        SqlitePatronRepository(db), SqliteBanRepository(db), SqliteSettingsRepository(db))
 
 def get_auth_service(db = Depends(get_db)) -> AuthService:
     return AuthService(SqliteUserRepository(db), SqliteVenueRepository(db))
@@ -36,7 +45,16 @@ def get_venue_service(db = Depends(get_db)) -> VenueService:
     return VenueService(SqliteVenueRepository(db))
 
 def get_patron_service(db = Depends(get_db)) -> PatronService:
-    return PatronService(SqlitePatronRepository(db), SqliteSessionRepository(db))
+    return PatronService(SqlitePatronRepository(db), SqliteSessionRepository(db), SqliteBanRepository(db))
+
+def get_ban_service(db = Depends(get_db)) -> BanService:
+    return BanService(SqliteBanRepository(db), SqlitePatronRepository(db), SqliteSessionRepository(db))
+
+def get_settings_service(db = Depends(get_db)) -> SettingsService:
+    return SettingsService(SqliteSettingsRepository(db))
+
+def get_device_service(db = Depends(get_db)) -> DeviceService:
+    return DeviceService(SqliteDeviceRepository(db))
 
 
 bearer = HTTPBearer(auto_error=False)
@@ -71,6 +89,28 @@ def require_session_manager(session_id: int,
     """The logged in owner of this session's venue (or an admin)"""
     try:
         venue_service.check_can_manage_session(user, session_id)
+    except NotVenueOwnerError:
+        raise HTTPException(status_code=403, detail="You can only manage your own venue")
+    return user
+
+def is_session_manager(session_id: int,
+                       user: User | None = Depends(get_current_user),
+                       venue_service: VenueService = Depends(get_venue_service)) -> bool:
+    """True for this session's venue owner (or an admin), False for everyone else. Never raises"""
+    if user is None or user.role not in ("owner", "admin"):
+        return False
+    try:
+        venue_service.check_can_manage_session(user, session_id)
+        return True
+    except NotVenueOwnerError:
+        return False
+
+def require_venue_manager(venue_id: int,
+                          user: User = Depends(require_role("owner", "admin")),
+                          venue_service: VenueService = Depends(get_venue_service)) -> User:
+    """The logged in owner of this venue (or an admin)"""
+    try:
+        venue_service.check_can_manage(user, venue_id)
     except NotVenueOwnerError:
         raise HTTPException(status_code=403, detail="You can only manage your own venue")
     return user

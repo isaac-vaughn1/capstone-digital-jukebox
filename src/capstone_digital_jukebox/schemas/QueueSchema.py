@@ -22,4 +22,4 @@ class MoveItemRequest(BaseModel):
 
 class AddSongRequest(BaseModel):
     song_id: str
-    client_token: str | None = None  # from POST /join/{code}, leave it out when the venue adds a song
+    client_token: str | None = None  # from POST /join/{code}. Required unless you're the venue's owner

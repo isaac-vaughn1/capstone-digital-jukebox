@@ -33,3 +33,9 @@ def test_join_ended_session():
     service, _ = _setup(active=False)
     with pytest.raises(SessionAlreadyEndedError):
         service.join("ABC234", None, None)
+
+def test_leave_disconnects_patron():
+    service, session = _setup()
+    _, patron = service.join("ABC234", None, None)
+    service.leave(session.session_id, patron.client_token)
+    assert service.list_connected(session.session_id) == []

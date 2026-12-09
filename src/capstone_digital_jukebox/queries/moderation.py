@@ -65,3 +65,17 @@ def list_active_bans(db, venue_id: int) -> list[Row]:
     return db.execute(
         "select b.*, u.username from v_active_bans b left join users u on u.user_id = b.user_id "
         "where b.venue_id = ? order by b.created_at desc, b.ban_id desc", (venue_id,)).fetchall()
+
+
+def get_ban(db, ban_id: int) -> Row | None:
+    """
+    Grab one ban
+
+    Args:
+        db (sqlite connection): The open db connection
+        ban_id: The ban to look up
+    """
+
+    return db.execute(
+        "select b.*, u.username, (b.expires_at is null or b.expires_at > datetime('now')) as is_active "
+        "from bans b left join users u on u.user_id = b.user_id where b.ban_id = ?", (ban_id,)).fetchone()

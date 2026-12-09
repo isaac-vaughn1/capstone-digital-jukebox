@@ -1,19 +1,24 @@
-from fastapi import APIRouter, Depends, HTTPException
-from capstone_digital_jukebox.dependencies import get_queue_service, require_session_manager
+from fastapi import APIRouter, Depends, HTTPException, Query
+from capstone_digital_jukebox.dependencies import get_queue_service, require_session_manager, is_session_manager
 from capstone_digital_jukebox.services.QueueService import QueueService
 from capstone_digital_jukebox.schemas.QueueSchema import AddSongRequest, QueueItemResponse, MoveItemRequest
 from capstone_digital_jukebox.models.Song import SongNotFoundError
 from capstone_digital_jukebox.models.Session import SessionNotFoundError, SessionAlreadyEndedError
 from capstone_digital_jukebox.models.QueueItem import QueueItemNotFoundError, ItemNotWaitingError
 from capstone_digital_jukebox.models.Patron import PatronNotFoundError
-
+from capstone_digital_jukebox.models.Ban import PatronBannedError
+from capstone_digital_jukebox.models.VenueSettings import RequestRejectedError
 
 queue_router = APIRouter()
 
 @queue_router.post("/sessions/{session_id}/queue", status_code=201, response_model=QueueItemResponse)
-async def add_song_to_queue(session_id: int, request: AddSongRequest, queue_service: QueueService = Depends(get_queue_service)):
+async def add_song_to_queue(session_id: int, request: AddSongRequest,
+                            queue_service: QueueService = Depends(get_queue_service),
+                            is_manager: bool = Depends(is_session_manager)):
     try:
-        queue_item = queue_service.add_to_queue(session_id, request.song_id, request.client_token)
+        # patrons need their client_token, the venue's owner can add songs without one
+        queue_item = queue_service.add_to_queue(session_id, request.song_id, request.client_token,
+                                                require_patron=not is_manager)
         return queue_item
     except SessionNotFoundError:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -23,7 +28,11 @@ async def add_song_to_queue(session_id: int, request: AddSongRequest, queue_serv
         raise HTTPException(status_code=403, detail="Join the session before requesting songs")
     except SessionAlreadyEndedError:
         raise HTTPException(status_code=409, detail="Session has already ended")
-    
+    except PatronBannedError:
+        raise HTTPException(status_code=403, detail="You've been blocked at this venue")
+    except RequestRejectedError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+
 @queue_router.get("/sessions/{session_id}/queue", response_model=list[QueueItemResponse])
 async def get_queue(session_id: int, queue_service: QueueService = Depends(get_queue_service)):
     try:
@@ -31,6 +40,16 @@ async def get_queue(session_id: int, queue_service: QueueService = Depends(get_q
         return queue_items
     except SessionNotFoundError:
         raise HTTPException(status_code=404, detail="Session not found")
+
+@queue_router.get("/sessions/{session_id}/my-requests", response_model=list[QueueItemResponse])
+async def my_requests(session_id: int, client_token: str = Query(min_length=8, max_length=64),
+                      queue_service: QueueService = Depends(get_queue_service)):
+    try:
+        return queue_service.list_my_requests(session_id, client_token)
+    except SessionNotFoundError:
+        raise HTTPException(status_code=404, detail="Session not found")
+    except PatronNotFoundError:
+        raise HTTPException(status_code=403, detail="Join the session to see your requests")
 
 @queue_router.delete("/sessions/{session_id}/queue/{item_id}", response_model=QueueItemResponse,
                      dependencies=[Depends(require_session_manager)])

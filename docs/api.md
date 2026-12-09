@@ -22,8 +22,8 @@ Only requests that say they take a JSON body do so. Send it with the header `Con
 | 401 | No token, or it's expired / fake: `{ "detail": "You need to log in" }` |
 | 403 | Logged in but not allowed: `{ "detail": "You don't have permission to do that" }` or `"You can only manage your own venue"` |
 
-Who can do what: starting and ending a session needs the venue's owner (or an admin). `/admin/*` needs an admin.
-Viewing a session, searching songs and adding to the queue don't need a login (guests).
+Who can do what: starting and ending a session, and banning and unbanning patrons, need the venue's owner (or an admin). `/admin/*` needs an admin.
+Viewing a session and searching songs don't need a login (guests). Adding to the queue needs a `client_token` from joining the session, but no login.
 
 ## Endpoints
 
@@ -36,6 +36,7 @@ Viewing a session, searching songs and adding to the queue don't need a login (g
 | `GET /songs/{song_id}` | Get one song |
 | `POST /sessions/{session_id}/queue` | Add a song to a session's queue |
 | `GET /sessions/{session_id}/queue` | View a session's queue |
+| `GET /sessions/{session_id}/my-requests` | View the songs a patron requested in a session |
 | `GET /health` | Health check |
 | `POST /auth/signup` | Make a patron or owner account |
 | `POST /auth/login` | Log in and get a token |
@@ -46,7 +47,20 @@ Viewing a session, searching songs and adding to the queue don't need a login (g
 | `DELETE /sessions/{session_id}/queue/{item_id}` | Remove a waiting song (owner) |
 | `PATCH /sessions/{session_id}/queue/{item_id}` | Move a waiting song (owner) |
 | `POST /join/{code}` | Join a session with its join code |
+| `POST /sessions/{session_id}/leave` | Leave a session (patron) |
 | `GET /sessions/{session_id}/patrons` | List the patrons connected to a session (owner) |
+| `POST /sessions/{session_id}/patrons/{patron_id}/ban` | Ban a patron (owner) |
+| `GET /venues/{venue_id}/bans` | List a venue's current bans (owner) |
+| `DELETE /venues/{venue_id}/bans/{ban_id}` | Lift a ban (owner) |
+| `GET /venues/{venue_id}/settings` | Get a venue's settings (owner) |
+| `PATCH /venues/{venue_id}/settings` | Change a venue's settings (owner) |
+| `GET /spotify/status` | Whether the Spotify account is connected (owner) |
+| `GET /spotify/login-url` | Link to Spotify's login page (owner) |
+| `GET /spotify/callback` | Where Spotify sends the browser after logging in |
+| `GET /venues/{venue_id}/player` | Whether the venue's player tab is online (owner) |
+| `GET /venues/{venue_id}/player/token` | Spotify token for the player tab (owner) |
+| `PUT /venues/{venue_id}/player/device` | Register the player tab's Spotify device (owner) |
+| `DELETE /venues/{venue_id}/player/device` | Mark the player tab offline (owner) |
 
 ## Errors
 
@@ -163,9 +177,29 @@ Leave `client_token` out the first time. The response gives you one: save it and
 | Status | Meaning | Body |
 |---|---|---|
 | 200 | Joined (or joined again) | The object above |
+| 403 | This browser or account is banned at the venue | `{ "detail": "You've been blocked at this venue" }` |
 | 404 | No session has this code | `{ "detail": "That join code doesn't match a session" }` |
 | 409 | The session has ended | `{ "detail": "That session has ended" }` |
 | 422 | `client_token` is shorter than 8 or longer than 64 characters | Validation error, as shown under Errors |
+
+### Leave a session
+
+`POST /sessions/{session_id}/leave`
+
+Request body:
+
+```json
+{ "client_token": "q9Vd2kX7pLm3RzT0aB4yWg" }
+```
+
+Takes the patron off the connected patrons list and returns `{ "left": true }`. Songs they requested stay in the queue. Joining again with the same `client_token` gives back the same patron.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Left the session | `{ "left": true }` |
+| 404 | No session has this ID | `{ "detail": "Session not found" }` |
+| 404 | No patron with this `client_token` in this session | `{ "detail": "Patron not found" }` |
+| 422 | `client_token` is missing, or shorter than 8 or longer than 64 characters | Validation error, as shown under Errors |
 
 ### List connected patrons
 
@@ -190,6 +224,132 @@ Leave `client_token` out the first time. The response gives you one: save it and
 | 401 / 403 | Not logged in / not this venue's owner | See Logging in |
 | 404 | No session has this ID | `{ "detail": "Session not found" }` |
 
+## Bans
+
+The venue's owner can ban a patron. A ban covers the patron's browser (`client_token`) and, if they were logged in, their account, at every session of that venue. A banned patron can't join or request songs. Banning also removes them from the connected patrons list. Their songs already in the queue stay until the owner removes them.
+
+### Ban object
+
+```json
+{
+  "ban_id": 1,
+  "patron_id": 4,
+  "display_name": "Guest #4",
+  "reason": "Blocked by staff",
+  "expires_at": "2026-12-08T23:04:10Z",
+  "created_at": "2026-12-08T22:04:10Z",
+  "is_active": true
+}
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `ban_id` | integer | Assigned by the database |
+| `patron_id` | integer or null | The patron who was banned |
+| `display_name` | string | Username, or `Guest #<patron_id>` |
+| `reason` | string | Defaults to `Blocked by staff` |
+| `expires_at` | string or null | UTC timestamp when the ban ends. `null` = banned for good |
+| `created_at` | string | UTC timestamp |
+| `is_active` | boolean | `false` once it's lifted or has expired |
+
+### Ban a patron
+
+`POST /sessions/{session_id}/patrons/{patron_id}/ban`. Needs the venue's owner (or an admin) logged in.
+
+Request body (optional, and so is each field):
+
+```json
+{ "reason": "Spamming requests", "minutes": 60 }
+```
+
+Leave `minutes` out to ban them for good.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | Patron banned | Ban object |
+| 401 / 403 | Not logged in / not this venue's owner | See Logging in |
+| 404 | No session has this ID | `{ "detail": "Session not found" }` |
+| 404 | No patron with this ID in this session | `{ "detail": "Patron not found" }` |
+| 422 | `minutes` is less than 1, or `reason` is over 200 characters | Validation error, as shown under Errors |
+
+### List bans
+
+`GET /venues/{venue_id}/bans`. Needs the venue's owner (or an admin) logged in.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Bans returned | List of ban objects, only the active ones, newest first. Empty (`[]`) if nobody is banned |
+| 401 / 403 | Not logged in / not this venue's owner | See Logging in |
+
+### Lift a ban
+
+`DELETE /venues/{venue_id}/bans/{ban_id}`. Needs the venue's owner (or an admin) logged in.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Ban lifted | Ban object with `is_active: false` |
+| 401 / 403 | Not logged in / not this venue's owner | See Logging in |
+| 404 | No active ban with this ID at this venue (including one that was already lifted or expired) | `{ "detail": "Ban not found" }` |
+
+## Venue settings
+
+Each venue has one set of settings, created with the venue. They decide which patron requests get accepted (see Add a song to the queue).
+
+### Settings object
+
+```json
+{
+  "paid_mode": false,
+  "song_price_cents": 0,
+  "queue_limit": 50,
+  "explicit_allowed": true,
+  "repeat_cooldown_minutes": 60,
+  "allow_untagged_songs": true,
+  "ambient_playlist_id": null,
+  "allowed_genres": []
+}
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `paid_mode` | boolean | Patrons pay to request songs. Saved, but not enforced until payments are added |
+| `song_price_cents` | integer | Price per request in cents (150 = $1.50). Saved, but not used yet |
+| `queue_limit` | integer | Most songs that can be waiting or playing at once |
+| `explicit_allowed` | boolean | `false` rejects explicit songs |
+| `repeat_cooldown_minutes` | integer | How long after a song plays before it can be requested again. 0 = no cooldown |
+| `allow_untagged_songs` | boolean | Whether songs with no genre are allowed when `allowed_genres` isn't empty |
+| `ambient_playlist_id` | integer or null | Read-only for now. Set with ambient music later |
+| `allowed_genres` | list of strings | Lowercase genre names. `[]` = every genre is allowed |
+
+### Get settings
+
+`GET /venues/{venue_id}/settings`. Needs the venue's owner (or an admin) logged in.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Settings returned | Settings object |
+| 401 / 403 | Not logged in / not this venue's owner | See Logging in |
+| 404 | No venue has this ID | `{ "detail": "Venue not found" }` |
+
+### Change settings
+
+`PATCH /venues/{venue_id}/settings`. Needs the venue's owner (or an admin) logged in.
+
+Send only the fields you're changing:
+
+```json
+{ "explicit_allowed": false, "queue_limit": 20, "allowed_genres": ["rock", "pop"] }
+```
+
+`allowed_genres` replaces the whole list, and genres are saved lowercase. Send `[]` to allow every genre. `ambient_playlist_id` can't be changed here yet.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Settings saved | The full settings object after the change |
+| 401 / 403 | Not logged in / not this venue's owner | See Logging in |
+| 404 | No venue has this ID | `{ "detail": "Venue not found" }` |
+| 422 | `queue_limit` is less than 1, or `song_price_cents` or `repeat_cooldown_minutes` is negative | Validation error, as shown under Errors |
+
 ## Songs
 
 ### Song object
@@ -209,20 +369,20 @@ Leave `client_token` out the first time. The response gives you one: save it and
 
 | Field | Type | Notes |
 |---|---|---|
-| `song_id` | string | Spotify track ID (fake IDs for now) |
+| `song_id` | string | Spotify track ID (`fake-0` … `fake-4` with the fake provider) |
 | `title` | string | |
 | `artist` | string | |
 | `album` | string or null | |
 | `album_art_url` | string or null | Cover image link |
 | `duration_seconds` | integer | Length in seconds |
 | `is_explicit` | boolean | |
-| `genres` | list of strings | Lowercase; can be empty |
+| `genres` | list of strings | Lowercase; can be empty. Spotify doesn't send genres, so search results always have `[]` |
 
 ### Search for songs
 
 `GET /songs?q={text}`
 
-Matches part of a title or artist name, ignoring case. Leading and trailing spaces are ignored. URL-encode the search text.
+With Spotify, this is Spotify's own track search: it matches titles, artists and albums, and returns at most 10 songs. Other versions of the same song (same title and artist) are left out. With the fake provider, it matches part of a title or artist name, ignoring case. Leading and trailing spaces are ignored. URL-encode the search text.
 
 | Status | Meaning | Body |
 |---|---|---|
@@ -238,9 +398,15 @@ Matches part of a title or artist name, ignoring case. Leading and trailing spac
 | 200 | Song found | Song object |
 | 404 | No song has this ID | `{ "detail": "Song not found" }` |
 
+### Song provider
+
+`MUSIC_PROVIDER` in `.env` picks where songs come from: `spotify` for the real catalog (log in once with `scripts/spotify_smoke.py`), or `fake` (the default, always used by the tests).
+
+When a venue has `allowed_genres`, a patron's request is tagged by asking Spotify, once per allowed genre, whether the song belongs to it. Songs it can't place count as untagged (see `allow_untagged_songs`).
+
 ### Test data
 
-Songs are currently fake, until Spotify is connected. There are five, with IDs `fake-0` to `fake-4`:
+The fake provider has five songs, with IDs `fake-0` to `fake-4`:
 
 - Titles are `Fake Song 0` to `Fake Song 4`.
 - Artists alternate between `Fake Artist 0` and `Fake Artist 1`.
@@ -281,7 +447,7 @@ Each session has its own queue. The same song can be in a queue more than once, 
 | `item_id` | integer | Identifies this entry, not the song. Assigned by the database |
 | `session_id` | integer | The session the item belongs to |
 | `song` | object | A song object, as described under Songs |
-| `status` | string | `queued` while waiting, `removed` after an owner removes it |
+| `status` | string | `queued` while waiting, then `playing`, `played`, `skipped` or `removed`. `GET .../queue` only shows `queued` items |
 | `position` | integer or null | Place in line, 1 = next. `null` once it stops waiting |
 | `added_at` | string | UTC timestamp |
 | `patron_id` | integer or null | The patron who requested it. `null` when the venue added it |
@@ -297,16 +463,30 @@ Request body:
 { "song_id": "fake-1", "client_token": "q9Vd2kX7pLm3RzT0aB4yWg" }
 ```
 
-Use a `song_id` from `GET /songs?q=...`. `client_token` is optional: it's the one from `POST /join/{code}`, and it tags the request with that patron. Leave it out when the venue adds a song itself.
+Use a `song_id` from `GET /songs?q=...`. `client_token` is the one from `POST /join/{code}`, and it tags the request with that patron. It's required unless you're logged in as the venue's owner (or an admin), who can leave it out to add a song themselves.
 
 | Status | Meaning | Body |
 |---|---|---|
 | 201 | Song added to the end of the queue | Queue item object |
-| 403 | `client_token` doesn't match a patron in this session | `{ "detail": "Join the session before requesting songs" }` |
+| 403 | `client_token` is missing, or doesn't match a patron in this session | `{ "detail": "Join the session before requesting songs" }` |
+| 403 | The patron is banned at this venue | `{ "detail": "You've been blocked at this venue" }` |
 | 404 | No session has this ID | `{ "detail": "Session not found" }` |
 | 404 | No song has this ID | `{ "detail": "Song not found" }` |
 | 409 | The session has ended | `{ "detail": "Session has already ended" }` |
+| 409 | The request breaks one of the venue's rules (see below) | `{ "detail": "<which rule>" }` |
 | 422 | The body is missing or has no `song_id`, or `session_id` is not an integer | Validation error, as shown under Errors |
+
+Patron requests are checked against the venue's settings (see Venue settings). If one fails, the `detail` says which:
+
+| Rule | `detail` |
+|---|---|
+| Explicit songs are off and the song is explicit | `This venue doesn't allow explicit songs` |
+| The song's genre isn't in `allowed_genres` (or it has no genre and `allow_untagged_songs` is off) | `This venue doesn't allow that genre` |
+| The song is already waiting or playing | `That song is already in the queue` |
+| The queue has `queue_limit` songs in it | `The queue is full, try again after a few songs play` |
+| The song played within `repeat_cooldown_minutes` | `That song played recently, it can be requested again after 60 minutes` (uses the venue's number) |
+
+The venue's owner (or an admin) adding a song without a `client_token` skips these rules.
 
 ### View a session's queue
 
@@ -321,6 +501,19 @@ Returns only items with status `queued`, in line order (`position`).
 | 422 | `session_id` is not an integer | Validation error, as shown under Errors |
 
 An ended session's queue can still be viewed, but it's empty. Ending a session removes the waiting songs. Songs cannot be added to it.
+
+### View my requests
+
+`GET /sessions/{session_id}/my-requests?client_token=q9Vd2kX7pLm3RzT0aB4yWg`
+
+`client_token` is the one from `POST /join/{code}`. Returns every song that patron requested in this session, newest first, with any status, so a patron can see whether their song is waiting, playing, played, skipped or removed. `position` is only filled in while the song is `queued`.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Requests returned | List of queue item objects, empty (`[]`) if they haven't requested anything |
+| 403 | `client_token` doesn't match a patron in this session | `{ "detail": "Join the session to see your requests" }` |
+| 404 | No session has this ID | `{ "detail": "Session not found" }` |
+| 422 | `client_token` is missing or the wrong length, or `session_id` is not an integer | Validation error, as shown under Errors |
 
 ### Remove a song from the queue
 
@@ -356,6 +549,39 @@ Request body:
 
 The other statuses are the same as for removing a song.
 
+## Spotify
+
+The whole app uses one Spotify Premium account. Its login is saved in `.spotify_cache` and refreshed automatically. Every route here needs an owner or admin, except the callback.
+
+### Spotify status
+
+`GET /spotify/status`
+
+```json
+{ "connected": true, "account": "Marco Flores" }
+```
+
+`account` is `null` when `connected` is `false`.
+
+### Connect Spotify
+
+`GET /spotify/login-url` returns `{ "url": "https://accounts.spotify.com/authorize?..." }`. Open it in a browser tab. After the owner logs in, Spotify sends that tab to `GET /spotify/callback`, which saves the login and shows a "Spotify is connected" page. A login link works once and only for 10 minutes. An expired, reused or cancelled link shows an error page with status 400.
+
+The redirect URI in the Spotify dashboard and in `.env` (`SPOTIPY_REDIRECT_URI`) must be `http://127.0.0.1:8000/spotify/callback`.
+
+## Player
+
+The player is `frontend/player.html`, a browser tab on the computer hooked up to the speakers. It uses Spotify's Web Playback SDK to become a Spotify device. Every route here needs the venue's owner (or an admin).
+
+| Route | Body | Response | Errors |
+|---|---|---|---|
+| `GET /venues/{venue_id}/player` | | `{ "online": true }` | |
+| `GET /venues/{venue_id}/player/token` | | `{ "access_token": "..." }` for the SDK | 409 `Connect Spotify on the venue dashboard first` |
+| `PUT /venues/{venue_id}/player/device` | `{ "device_id": "..." }` from the SDK's `ready` event | `{ "online": true }` | 404 `Venue not found`, 422 if `device_id` is empty |
+| `DELETE /venues/{venue_id}/player/device` | | `{ "online": false }` | |
+
+The device ID can change every time the player loads, so the page registers it again on every `ready` event.
+
 ## Health check
 
 `GET /health` returns 200 with `{ "status": "ok" }`.
@@ -363,4 +589,4 @@ The other statuses are the same as for removing a song.
 ## Current limitations
 
 - Sessions and queues are stored in the SQLite database and survive a server restart.
-- Songs come from a fake provider until Spotify is connected.
+- Songs come from Spotify when `MUSIC_PROVIDER=spotify`, otherwise from the fake provider.
