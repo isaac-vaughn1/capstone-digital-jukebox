@@ -17,6 +17,10 @@ class ProviderInterface(ABC):
     def search(self, query: str):
         pass
 
+    def genre_exists(self, genre: str) -> bool:
+        """True if the catalog has songs in this genre"""
+        return False
+
     def tag_genres(self, song: Song, genres: list[str]) -> list[str]:
         """Which of these genres the song fits. Providers that already know a song's genres keep them"""
         return song.genres

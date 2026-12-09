@@ -35,6 +35,7 @@ class SpotifyProvider(ProviderInterface):
         self.primary_artists: dict[str, str] = {}
         self.genre_checks: dict[tuple[str, str], bool] = {}
         self.searches: dict[str, tuple[float, list[Song]]] = {}  # query -> (when, results)
+        self.genres_seen: dict[str, bool] = {}  # genre -> whether Spotify has songs in it
 
     def _remember(self, found: dict) -> Song:
         song = _to_song(found)
@@ -66,6 +67,12 @@ class SpotifyProvider(ProviderInterface):
                 return None
             self._remember(found)
         return self.songs[song_id]
+
+    def genre_exists(self, genre: str) -> bool:
+        if genre not in self.genres_seen:
+            query = f'genre:"{genre.replace(chr(34), "")}"'
+            self.genres_seen[genre] = bool(_ask(song_catalog.search, query, 1))
+        return self.genres_seen[genre]
 
     def tag_genres(self, song: Song, genres: list[str]) -> list[str]:
         artist = self.primary_artists.get(song.song_id, song.artist)
