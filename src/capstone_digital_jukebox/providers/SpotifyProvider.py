@@ -15,6 +15,7 @@ class SpotifyProvider(ProviderInterface):
         # songs patrons have seen, so requesting one doesn't call spotify again
         self.songs: dict[str, Song] = {}
         self.primary_artists: dict[str, str] = {}
+        self.genre_checks: dict[tuple[str, str], bool] = {}
 
     def _remember(self, found: dict) -> Song:
         song = _to_song(found)
@@ -40,3 +41,11 @@ class SpotifyProvider(ProviderInterface):
                 return None
             self._remember(found)
         return self.songs[song_id]
+
+    def tag_genres(self, song: Song, genres: list[str]) -> list[str]:
+        artist = self.primary_artists.get(song.song_id, song.artist)
+        for genre in genres:
+            key = (song.song_id, genre)
+            if key not in self.genre_checks:
+                self.genre_checks[key] = song_catalog.has_genre(song.title, artist, genre)
+        return [genre for genre in genres if self.genre_checks[(song.song_id, genre)]]

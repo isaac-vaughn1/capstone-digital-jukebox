@@ -46,6 +46,18 @@ def get_track(track_id: str) -> dict | None:
         raise
 
 
+#spotify no longer sends genres, so check with a search scoped to this song and genre
+def has_genre(title: str, artist: str, genre: str) -> bool:
+    sp = get_client()
+    clean = lambda text: text.replace('"', "")
+    query = f'track:"{clean(title)}" artist:"{clean(artist)}" genre:"{clean(genre)}"'
+    try:
+        return bool(sp.search(q=query, type="track", limit=1, market="US")["tracks"]["items"])
+    except SpotifyException as e:
+        logging.error(f"Genre check failed for '{title}' / {genre} (HTTP {e.http_status}): {e.msg}")
+        raise
+
+
 #fetches genre tags for an artist (spotify attaches genres to artists, not songs)
 def get_artist_genres(artist_id: str) -> list[str]:
     sp = get_client()

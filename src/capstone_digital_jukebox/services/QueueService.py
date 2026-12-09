@@ -40,6 +40,7 @@ class QueueService:
             raise SongNotFoundError(f"Song with ID {song_id} not found.")
 
         if patron_id is not None:  # the venue's owner can add anything, patrons have to follow the rules
+            self._tag_genres(session.venue_id, song)
             self._check_rules(session_id, song)
 
         queue_item = QueueItem(session_id=session_id, song=song, status=QueueItemStatus.QUEUED, patron_id=patron_id)
@@ -145,6 +146,12 @@ class QueueService:
         queue = self.queue_repo.list_by_session(session_id)
         waiting = [item for item in queue if item.status == QueueItemStatus.QUEUED]
         return sorted(waiting, key=lambda item: (item.position is None, item.position or 0, item.added_at))
+
+    def _tag_genres(self, venue_id: int, song) -> None:
+        """Ask the provider which of the venue's allowed genres the song fits (Spotify doesn't send genres)"""
+        settings = self.settings_repo.get(venue_id) if self.settings_repo else None
+        if settings and settings.allowed_genres:
+            song.genres = self.music_provider.tag_genres(song, settings.allowed_genres)
 
     def _check_rules(self, session_id: int, song) -> None:
         """Raise RequestRejectedError if this request breaks one of the venue's settings"""
