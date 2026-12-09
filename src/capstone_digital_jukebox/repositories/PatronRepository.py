@@ -19,6 +19,10 @@ class PatronRepository(Repository[Patron, int]):
     def list_connected(self, session_id: int) -> list[Patron]:
         pass
 
+    @abstractmethod
+    def disconnect(self, patron_id: int) -> None:
+        pass
+
 
 class InMemoryPatronRepository(PatronRepository, InMemoryRepository[Patron, int]):
     def __init__(self):
@@ -43,3 +47,8 @@ class InMemoryPatronRepository(PatronRepository, InMemoryRepository[Patron, int]
 
     def list_connected(self, session_id: int) -> list[Patron]:
         return self._where(lambda p: p.session_id == session_id and p.status != "disconnected")
+
+    def disconnect(self, patron_id: int) -> None:
+        patron = self.get(patron_id)
+        if patron:
+            patron.status = "disconnected"

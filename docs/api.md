@@ -22,8 +22,8 @@ Only requests that say they take a JSON body do so. Send it with the header `Con
 | 401 | No token, or it's expired / fake: `{ "detail": "You need to log in" }` |
 | 403 | Logged in but not allowed: `{ "detail": "You don't have permission to do that" }` or `"You can only manage your own venue"` |
 
-Who can do what: starting and ending a session needs the venue's owner (or an admin). `/admin/*` needs an admin.
-Viewing a session, searching songs and adding to the queue don't need a login (guests).
+Who can do what: starting and ending a session, and banning and unbanning patrons, need the venue's owner (or an admin). `/admin/*` needs an admin.
+Viewing a session and searching songs don't need a login (guests). Adding to the queue needs a `client_token` from joining the session, but no login.
 
 ## Endpoints
 
@@ -46,7 +46,11 @@ Viewing a session, searching songs and adding to the queue don't need a login (g
 | `DELETE /sessions/{session_id}/queue/{item_id}` | Remove a waiting song (owner) |
 | `PATCH /sessions/{session_id}/queue/{item_id}` | Move a waiting song (owner) |
 | `POST /join/{code}` | Join a session with its join code |
+| `POST /sessions/{session_id}/leave` | Leave a session (patron) |
 | `GET /sessions/{session_id}/patrons` | List the patrons connected to a session (owner) |
+| `POST /sessions/{session_id}/patrons/{patron_id}/ban` | Ban a patron (owner) |
+| `GET /venues/{venue_id}/bans` | List a venue's current bans (owner) |
+| `DELETE /venues/{venue_id}/bans/{ban_id}` | Lift a ban (owner) |
 
 ## Errors
 
@@ -163,9 +167,29 @@ Leave `client_token` out the first time. The response gives you one: save it and
 | Status | Meaning | Body |
 |---|---|---|
 | 200 | Joined (or joined again) | The object above |
+| 403 | This browser or account is banned at the venue | `{ "detail": "You've been blocked at this venue" }` |
 | 404 | No session has this code | `{ "detail": "That join code doesn't match a session" }` |
 | 409 | The session has ended | `{ "detail": "That session has ended" }` |
 | 422 | `client_token` is shorter than 8 or longer than 64 characters | Validation error, as shown under Errors |
+
+### Leave a session
+
+`POST /sessions/{session_id}/leave`
+
+Request body:
+
+```json
+{ "client_token": "q9Vd2kX7pLm3RzT0aB4yWg" }
+```
+
+Takes the patron off the connected patrons list and returns `{ "left": true }`. Songs they requested stay in the queue. Joining again with the same `client_token` gives back the same patron.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Left the session | `{ "left": true }` |
+| 404 | No session has this ID | `{ "detail": "Session not found" }` |
+| 404 | No patron with this `client_token` in this session | `{ "detail": "Patron not found" }` |
+| 422 | `client_token` is missing, or shorter than 8 or longer than 64 characters | Validation error, as shown under Errors |
 
 ### List connected patrons
 
@@ -189,6 +213,73 @@ Leave `client_token` out the first time. The response gives you one: save it and
 | 200 | Patrons returned | List of patron objects, empty (`[]`) if nobody has joined |
 | 401 / 403 | Not logged in / not this venue's owner | See Logging in |
 | 404 | No session has this ID | `{ "detail": "Session not found" }` |
+
+## Bans
+
+The venue's owner can ban a patron. A ban covers the patron's browser (`client_token`) and, if they were logged in, their account, at every session of that venue. A banned patron can't join or request songs. Banning also removes them from the connected patrons list. Their songs already in the queue stay until the owner removes them.
+
+### Ban object
+
+```json
+{
+  "ban_id": 1,
+  "patron_id": 4,
+  "display_name": "Guest #4",
+  "reason": "Blocked by staff",
+  "expires_at": "2026-12-08T23:04:10Z",
+  "created_at": "2026-12-08T22:04:10Z",
+  "is_active": true
+}
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `ban_id` | integer | Assigned by the database |
+| `patron_id` | integer or null | The patron who was banned |
+| `display_name` | string | Username, or `Guest #<patron_id>` |
+| `reason` | string | Defaults to `Blocked by staff` |
+| `expires_at` | string or null | UTC timestamp when the ban ends. `null` = banned for good |
+| `created_at` | string | UTC timestamp |
+| `is_active` | boolean | `false` once it's lifted or has expired |
+
+### Ban a patron
+
+`POST /sessions/{session_id}/patrons/{patron_id}/ban`. Needs the venue's owner (or an admin) logged in.
+
+Request body (optional, and so is each field):
+
+```json
+{ "reason": "Spamming requests", "minutes": 60 }
+```
+
+Leave `minutes` out to ban them for good.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | Patron banned | Ban object |
+| 401 / 403 | Not logged in / not this venue's owner | See Logging in |
+| 404 | No session has this ID | `{ "detail": "Session not found" }` |
+| 404 | No patron with this ID in this session | `{ "detail": "Patron not found" }` |
+| 422 | `minutes` is less than 1, or `reason` is over 200 characters | Validation error, as shown under Errors |
+
+### List bans
+
+`GET /venues/{venue_id}/bans`. Needs the venue's owner (or an admin) logged in.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Bans returned | List of ban objects, only the active ones, newest first. Empty (`[]`) if nobody is banned |
+| 401 / 403 | Not logged in / not this venue's owner | See Logging in |
+
+### Lift a ban
+
+`DELETE /venues/{venue_id}/bans/{ban_id}`. Needs the venue's owner (or an admin) logged in.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Ban lifted | Ban object with `is_active: false` |
+| 401 / 403 | Not logged in / not this venue's owner | See Logging in |
+| 404 | No active ban with this ID at this venue (including one that was already lifted or expired) | `{ "detail": "Ban not found" }` |
 
 ## Songs
 
@@ -297,12 +388,13 @@ Request body:
 { "song_id": "fake-1", "client_token": "q9Vd2kX7pLm3RzT0aB4yWg" }
 ```
 
-Use a `song_id` from `GET /songs?q=...`. `client_token` is optional: it's the one from `POST /join/{code}`, and it tags the request with that patron. Leave it out when the venue adds a song itself.
+Use a `song_id` from `GET /songs?q=...`. `client_token` is the one from `POST /join/{code}`, and it tags the request with that patron. It's required unless you're logged in as the venue's owner (or an admin), who can leave it out to add a song themselves.
 
 | Status | Meaning | Body |
 |---|---|---|
 | 201 | Song added to the end of the queue | Queue item object |
-| 403 | `client_token` doesn't match a patron in this session | `{ "detail": "Join the session before requesting songs" }` |
+| 403 | `client_token` is missing, or doesn't match a patron in this session | `{ "detail": "Join the session before requesting songs" }` |
+| 403 | The patron is banned at this venue | `{ "detail": "You've been blocked at this venue" }` |
 | 404 | No session has this ID | `{ "detail": "Session not found" }` |
 | 404 | No song has this ID | `{ "detail": "Song not found" }` |
 | 409 | The session has ended | `{ "detail": "Session has already ended" }` |

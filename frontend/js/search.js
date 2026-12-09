@@ -19,11 +19,31 @@ function showConnected() {
         if (result.ok && String(result.data.session_id) === String(sessionId)) {
             info.innerHTML = "<b>" + escapeHtml(result.data.venue_name || "The venue") + "</b> &mdash; you're <b>" +
                 escapeHtml(displayName) + "</b>";
+            document.getElementById("leave-button").style.display = "inline-block";
+        } else if (result.status === 403) {
+            info.innerHTML = "<span class=\"error-text\">You've been blocked at this venue.</span>";
         } else {
             info.innerHTML = "<span class=\"error-text\">The session you joined has ended.</span> <a href=\"join.html\">Join again</a>.";
             localStorage.removeItem("sessionId");
             localStorage.removeItem("joinCode");
         }
+    });
+}
+
+// POST /sessions/{session_id}/leave, then forget the session.
+// clientToken stays so we're the same patron (and still banned, if we were) if we come back
+function leaveSession() {
+    if (!confirm("Leave this session? Songs you requested stay in the queue.")) {
+        return;
+    }
+
+    callApi("POST", "/sessions/" + encodeURIComponent(sessionId) + "/leave", { client_token: clientToken }).then(function () {
+        // forget it even if the server said no (ex: the session already ended)
+        localStorage.removeItem("sessionId");
+        localStorage.removeItem("joinCode");
+        localStorage.removeItem("patronId");
+        localStorage.removeItem("venueName");
+        window.location.href = "join.html";
     });
 }
 

@@ -131,16 +131,14 @@
             <div class="box">
                 <h2>Blocked Patrons</h2>
 
-                <!-- im waitting on back end -->
-                <!-- list_active_bans(venue_id) in queries/moderation.py: ban_id, reason, expires_at
-                     (expires_at empty = blocked forever). Unblock uses lift_ban(ban_id). no endpoints yet -->
-                <div class="waiting">waiting for back end to be coded</div>
+                <!-- filled in by js/venue.js using GET /venues/{venue_id}/bans.
+                     Block buttons (Connected Patrons and Manage Queue) use the reason + length below -->
+                <p class="note">Pick a reason and length, then hit Block next to a patron or a song.</p>
 
-                <!-- bans.reason (default is "Blocked by staff") -->
                 <label for="ban-reason">Reason for block</label>
                 <input type="text" id="ban-reason" name="reason" placeholder="Blocked by staff">
 
-                <!-- values are minutes for block_patron_for_minutes(). empty = forever, use block_patron() -->
+                <!-- minutes, empty = forever -->
                 <label for="ban-length">Block for</label>
                 <select id="ban-length" name="minutes">
                     <option value="60">1 hour</option>
@@ -148,6 +146,22 @@
                     <option value="10080">1 week</option>
                     <option value="">Forever</option>
                 </select>
+
+                <p id="ban-action" class="note"></p>
+
+                <p id="bans-message">Nobody is blocked.</p>
+                <table id="bans-table" style="display: none;">
+                    <thead>
+                        <tr>
+                            <th>Patron</th>
+                            <th>Reason</th>
+                            <th>Until</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="bans-body">
+                    </tbody>
+                </table>
             </div>
 
         </div>

@@ -9,23 +9,28 @@ from capstone_digital_jukebox.models.Session import SessionNotFoundError, Sessio
 from capstone_digital_jukebox.models.Song import SongNotFoundError
 from capstone_digital_jukebox.repositories.PatronRepository import PatronRepository
 from capstone_digital_jukebox.models.Patron import PatronNotFoundError
+from capstone_digital_jukebox.models.Ban import PatronBannedError
+from capstone_digital_jukebox.repositories.BanRepository import BanRepository
 
 class QueueService:
     def __init__(self, queue_repo: QueueRepository, session_repo: SessionRepository,
-                 music_provider: ProviderInterface, patron_repo: PatronRepository | None = None):
+                 music_provider: ProviderInterface, patron_repo: PatronRepository | None = None,
+                 ban_repo: BanRepository | None = None):
         self.queue_repo = queue_repo
         self.session_repo = session_repo
         self.music_provider = music_provider
         self.patron_repo = patron_repo
+        self.ban_repo = ban_repo
 
-    def add_to_queue(self, session_id: int, song_id: str, client_token: str | None = None):
+    def add_to_queue(self, session_id: int, song_id: str, client_token: str | None = None,
+                     require_patron: bool = False):
         session = self.session_repo.get(session_id)
         if not session:
             raise SessionNotFoundError(f"No active session found for session {session_id}.")
         if not session.is_active:
             raise SessionAlreadyEndedError(f"Session {session.session_id} is already ended.")
 
-        patron_id = self._patron_id(session_id, client_token)
+        patron_id = self._patron_id(session, client_token, require_patron)
         song = self.music_provider.get_song(song_id)
             
         if not song:
@@ -123,13 +128,19 @@ class QueueService:
         waiting = [item for item in queue if item.status == QueueItemStatus.QUEUED]
         return sorted(waiting, key=lambda item: (item.position is None, item.position or 0, item.added_at))
 
-    def _patron_id(self, session_id: int, client_token: str | None) -> int | None:
+    def _patron_id(self, session, client_token: str | None, require_patron: bool) -> int | None:
         """The patron behind this browser, or None when the venue adds a song itself"""
         if client_token is None:
+            if require_patron:
+                raise PatronNotFoundError(f"Session {session.session_id} needs a client_token to request songs.")
             return None
-        patron = self.patron_repo.find_by_token(session_id, client_token) if self.patron_repo else None
+        patron = self.patron_repo.find_by_token(session.session_id, client_token) if self.patron_repo else None
         if patron is None:
-            raise PatronNotFoundError(f"No patron with that token in session {session_id}.")
+            raise PatronNotFoundError(f"No patron with that token in session {session.session_id}.")
+        if self.ban_repo and self.ban_repo.is_banned(session.venue_id, patron.user_id, patron.client_token):
+            raise PatronBannedError(f"Patron {patron.patron_id} is blocked at venue {session.venue_id}.")
+        if patron.status == "disconnected":  # back after a ban ended, show them as connected again
+            self.patron_repo.save(patron)
         return patron.patron_id
 
     def _waiting_item(self, session_id: int, item_id: int) -> QueueItem:
