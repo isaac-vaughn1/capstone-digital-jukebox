@@ -63,20 +63,54 @@ def create_client(verify_connection: bool = True) -> spotipy.Spotify:
         raise
 
 
+class SpotifyNotConnectedError(Exception):
+    """Nobody has logged the venue's Spotify account in yet, or the login was revoked"""
+    pass
+
+
+def _auth() -> SpotifyOAuth:
+    if _auth_manager is None:
+        create_client(verify_connection=False)
+    return _auth_manager
+
+
+#the saved login (refreshed if it expired), None if nobody is logged in
+def cached_token() -> dict | None:
+    auth = _auth()
+    try:
+        return auth.validate_token(auth.cache_handler.get_cached_token())
+    except SpotifyOauthError as e:
+        logging.error(f"Saved Spotify login no longer works: {e}")
+        return None
+
+
+def is_connected() -> bool:
+    return cached_token() is not None
+
+
+#where to send the owner to log in, state comes back to the callback untouched
+def get_login_url(state: str) -> str:
+    return _auth().get_authorize_url(state=state)
+
+
+#trade the code from the callback for a token, saved in .spotify_cache
+def finish_login(code: str) -> None:
+    _auth().get_access_token(code, as_dict=False, check_cache=False)
+
+
 #caches client so it's only created once
 def get_client() -> spotipy.Spotify:
     if _client is None:
-        return create_client(verify_connection=False)
+        create_client(verify_connection=False)
+    #without a saved login spotipy would wait for someone to log in at the terminal
+    if not is_connected():
+        raise SpotifyNotConnectedError("Log in to Spotify first")
     return _client
 
 
 #returns fresh access token
 def get_frontend_token() -> str:
-    if _auth_manager is None:
-        create_client(verify_connection=False)
-    try:
-        token_info = _auth_manager.get_access_token()
-        return token_info["access_token"]
-    except SpotifyOauthError as e:
-        logging.error(f"Failed to retrieve frontend Spotify token: {e}")
-        raise
+    token_info = cached_token()
+    if token_info is None:
+        raise SpotifyNotConnectedError("Log in to Spotify first")
+    return token_info["access_token"]
