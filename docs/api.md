@@ -46,6 +46,7 @@ Viewing a session and searching songs don't need a login (guests). Adding to the
 | `DELETE /sessions/{session_id}/queue/{item_id}` | Remove a waiting song (owner) |
 | `PATCH /sessions/{session_id}/queue/{item_id}` | Move a waiting song (owner) |
 | `POST /join/{code}` | Join a session with its join code |
+| `POST /sessions/{session_id}/leave` | Leave a session (patron) |
 | `GET /sessions/{session_id}/patrons` | List the patrons connected to a session (owner) |
 | `POST /sessions/{session_id}/patrons/{patron_id}/ban` | Ban a patron (owner) |
 | `GET /venues/{venue_id}/bans` | List a venue's current bans (owner) |
@@ -170,6 +171,25 @@ Leave `client_token` out the first time. The response gives you one: save it and
 | 404 | No session has this code | `{ "detail": "That join code doesn't match a session" }` |
 | 409 | The session has ended | `{ "detail": "That session has ended" }` |
 | 422 | `client_token` is shorter than 8 or longer than 64 characters | Validation error, as shown under Errors |
+
+### Leave a session
+
+`POST /sessions/{session_id}/leave`
+
+Request body:
+
+```json
+{ "client_token": "q9Vd2kX7pLm3RzT0aB4yWg" }
+```
+
+Takes the patron off the connected patrons list and returns `{ "left": true }`. Songs they requested stay in the queue. Joining again with the same `client_token` gives back the same patron.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Left the session | `{ "left": true }` |
+| 404 | No session has this ID | `{ "detail": "Session not found" }` |
+| 404 | No patron with this `client_token` in this session | `{ "detail": "Patron not found" }` |
+| 422 | `client_token` is missing, or shorter than 8 or longer than 64 characters | Validation error, as shown under Errors |
 
 ### List connected patrons
 
