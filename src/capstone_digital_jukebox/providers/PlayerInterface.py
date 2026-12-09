@@ -14,6 +14,18 @@ class PlayerInterface(ABC):
         pass
 
     @abstractmethod
+    def play_songs(self, song_ids: list[str], device_id: str) -> None:
+        pass
+
+    @abstractmethod
+    def play_playlist(self, spotify_playlist_id: str, device_id: str) -> None:
+        pass
+
+    @abstractmethod
+    def next_track(self, device_id: str) -> None:
+        pass
+
+    @abstractmethod
     def pause(self, device_id: str) -> None:
         pass
 

@@ -22,6 +22,15 @@ class SpotifyPlayer(PlayerInterface):
     def play(self, song_id, device_id):
         _send(spotify.play, f"spotify:track:{song_id}", device_id)
 
+    def play_songs(self, song_ids, device_id):
+        _send(spotify.play_many, [f"spotify:track:{song_id}" for song_id in song_ids], device_id)
+
+    def play_playlist(self, spotify_playlist_id, device_id):
+        _send(spotify.play_playlist, f"spotify:playlist:{spotify_playlist_id}", device_id)
+
+    def next_track(self, device_id):
+        _send(spotify.next_track, device_id)
+
     def pause(self, device_id):
         _send(spotify.pause, device_id)
 

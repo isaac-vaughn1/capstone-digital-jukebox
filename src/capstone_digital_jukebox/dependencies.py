@@ -27,11 +27,16 @@ from capstone_digital_jukebox.services.DeviceService import DeviceService
 from capstone_digital_jukebox.providers.SpotifyPlayer import SpotifyPlayer
 from capstone_digital_jukebox.providers.FakePlayer import FakePlayer
 from capstone_digital_jukebox.services.PlaybackService import PlaybackService, PlaybackState
+from capstone_digital_jukebox.repositories.SqliteAmbientRepository import SqliteAmbientRepository
+from capstone_digital_jukebox.services.AmbientService import AmbientService
+from capstone_digital_jukebox import spotify
 
 # MUSIC_PROVIDER=spotify in .env uses the real catalog and plays on the venue's Spotify player
 use_spotify = os.getenv("MUSIC_PROVIDER") == "spotify"
 music_provider = SpotifyProvider() if use_spotify else FakeProvider()
 music_player = SpotifyPlayer() if use_spotify else FakePlayer()
+list_spotify_playlists = spotify.get_venue_playlists if use_spotify else (lambda: [])
+spotify_playlist_songs = spotify.get_playlist_songs if use_spotify else (lambda playlist_id: [])
 playback_state = PlaybackState()
 
 def get_music_provider() -> ProviderInterface:
@@ -62,10 +67,15 @@ def get_settings_service(db = Depends(get_db)) -> SettingsService:
 def get_device_service(db = Depends(get_db)) -> DeviceService:
     return DeviceService(SqliteDeviceRepository(db))
 
+def get_ambient_service(db = Depends(get_db)) -> AmbientService:
+    return AmbientService(SqliteAmbientRepository(db), SqliteSettingsRepository(db), music_provider,
+                          list_spotify_playlists, spotify_playlist_songs)
+
 def get_playback_service(db = Depends(get_db),
-                         queue_service: QueueService = Depends(get_queue_service)) -> PlaybackService:
+                         queue_service: QueueService = Depends(get_queue_service),
+                         ambient_service: AmbientService = Depends(get_ambient_service)) -> PlaybackService:
     return PlaybackService(queue_service, SqliteSessionRepository(db), SqliteDeviceRepository(db), music_player,
-                           playback_state)
+                           playback_state, ambient_service)
 
 
 bearer = HTTPBearer(auto_error=False)

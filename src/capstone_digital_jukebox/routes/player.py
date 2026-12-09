@@ -10,6 +10,7 @@ from capstone_digital_jukebox.services.DeviceService import DeviceService
 from capstone_digital_jukebox.services.PlaybackService import PlaybackService
 from capstone_digital_jukebox.schemas.PlayerSchema import (DeviceRequest, PlayerResponse, PlayerTokenResponse,
                                                            SyncRequest, PauseResponse, NowPlayingResponse)
+from capstone_digital_jukebox.models.Song import Song
 from capstone_digital_jukebox.schemas.QueueSchema import QueueItemResponse
 
 player_router = APIRouter()
@@ -48,8 +49,9 @@ def player_offline(venue_id: int, device_service: DeviceService = Depends(get_de
                     dependencies=[Depends(require_venue_manager)])
 def sync_player(venue_id: int, request: SyncRequest,
                 playback_service: PlaybackService = Depends(get_playback_service)):
+    track = Song(**request.track.model_dump()) if request.track else None
     try:
-        return playback_service.sync(venue_id, request.playing, request.ended_song_id)
+        return playback_service.sync(venue_id, request.playing, request.ended_song_id, track)
     except PlayerUnavailableError as error:
         raise HTTPException(status_code=409, detail=str(error))
 

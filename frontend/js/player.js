@@ -87,7 +87,7 @@ function syncPlayer(endedSongId) {
         return;
     }
     player.getCurrentState().then(function (state) {
-        var body = { playing: state ? !state.paused : false, ended_song_id: endedSongId };
+        var body = { playing: state ? !state.paused : false, ended_song_id: endedSongId, track: trackReport(state) };
         callApi("POST", "/venues/" + PLAYER_VENUE_ID + "/player/sync", body).then(function (result) {
             if (!result.ok) {
                 syncFailed = true;
@@ -102,6 +102,22 @@ function syncPlayer(endedSongId) {
 
 function trackId(track) {
     return track.id || track.uri.split(":").pop();
+}
+
+// the song we're on, so the dashboard and patrons can see ambient songs too
+function trackReport(state) {
+    if (!state || !state.track_window.current_track) {
+        return null;
+    }
+    var track = state.track_window.current_track;
+    return {
+        song_id: trackId(track),
+        title: track.name,
+        artist: track.artists.map(function (artist) { return artist.name; }).join(", "),
+        album: track.album ? track.album.name : null,
+        album_art_url: track.album && track.album.images.length ? track.album.images[0].url : null,
+        duration_seconds: Math.round((state.duration || 0) / 1000)
+    };
 }
 
 // spotify doesn't say when a song ends. it ended if the song that was playing is now paused at the start,
