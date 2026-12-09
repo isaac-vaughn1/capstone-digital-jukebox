@@ -11,6 +11,7 @@ from capstone_digital_jukebox.routes.patrons import patron_router
 from capstone_digital_jukebox.routes.bans import ban_router
 from capstone_digital_jukebox.routes.settings import settings_router
 from capstone_digital_jukebox.routes.spotify import spotify_router
+from capstone_digital_jukebox.routes.player import player_router
 
 
 @asynccontextmanager
@@ -30,6 +31,7 @@ app.include_router(patron_router)
 app.include_router(ban_router)
 app.include_router(settings_router)
 app.include_router(spotify_router)
+app.include_router(player_router)
 
 @app.get("/health")
 async def health_check():

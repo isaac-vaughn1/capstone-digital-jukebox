@@ -22,6 +22,8 @@ from capstone_digital_jukebox.services.BanService import BanService
 from capstone_digital_jukebox.repositories.SqliteSettingsRepository import SqliteSettingsRepository
 from capstone_digital_jukebox.services.SettingsService import SettingsService
 from capstone_digital_jukebox.providers.SpotifyProvider import SpotifyProvider
+from capstone_digital_jukebox.repositories.SqliteDeviceRepository import SqliteDeviceRepository
+from capstone_digital_jukebox.services.DeviceService import DeviceService
 
 # MUSIC_PROVIDER=spotify in .env uses the real catalog
 music_provider = SpotifyProvider() if os.getenv("MUSIC_PROVIDER") == "spotify" else FakeProvider()
@@ -50,6 +52,9 @@ def get_ban_service(db = Depends(get_db)) -> BanService:
 
 def get_settings_service(db = Depends(get_db)) -> SettingsService:
     return SettingsService(SqliteSettingsRepository(db))
+
+def get_device_service(db = Depends(get_db)) -> DeviceService:
+    return DeviceService(SqliteDeviceRepository(db))
 
 
 bearer = HTTPBearer(auto_error=False)
