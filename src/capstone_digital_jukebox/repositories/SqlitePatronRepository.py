@@ -37,6 +37,9 @@ class SqlitePatronRepository(PatronRepository):
     def list_connected(self, session_id):
         return [_to_patron(row) for row in patrons.list_connected_patrons(self.db, session_id)]
 
+    def disconnect(self, patron_id):
+        patrons.disconnect_patron(self.db, patron_id)
+
     def save(self, patron):
         # find_or_create_patron also reconnects a disconnected patron and attaches a login
         row = patrons.find_or_create_patron(self.db, patron.session_id, patron.client_token, patron.user_id)

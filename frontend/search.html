@@ -24,6 +24,9 @@
 
             <!-- filled in by js/search.js from what join.html saved -->
             <p id="connected-info">Loading...</p>
+
+            <!-- js/search.js shows this once you're connected. POST /sessions/{session_id}/leave -->
+            <button type="button" id="leave-button" class="button-red" onclick="leaveSession()" style="display: none;">Leave Session</button>
         </div>
 
         <!-- search -->

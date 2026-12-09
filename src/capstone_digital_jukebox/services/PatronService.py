@@ -1,5 +1,5 @@
 import secrets
-from capstone_digital_jukebox.models.Patron import Patron
+from capstone_digital_jukebox.models.Patron import Patron, PatronNotFoundError
 from capstone_digital_jukebox.models.Session import Session, SessionNotFoundError, SessionAlreadyEndedError
 from capstone_digital_jukebox.models.User import User
 from capstone_digital_jukebox.repositories.PatronRepository import PatronRepository
@@ -38,3 +38,12 @@ class PatronService:
         if not self.session_repo.get(session_id):
             raise SessionNotFoundError(f"No session {session_id}.")
         return self.patron_repo.list_connected(session_id)
+
+    def leave(self, session_id: int, client_token: str) -> None:
+        """Take this browser off the session's connected list. Their songs stay in the queue"""
+        if not self.session_repo.get(session_id):
+            raise SessionNotFoundError(f"No session {session_id}.")
+        patron = self.patron_repo.find_by_token(session_id, client_token)
+        if patron is None:
+            raise PatronNotFoundError(f"No patron with that token in session {session_id}.")
+        self.patron_repo.disconnect(patron.patron_id)
