@@ -1,6 +1,10 @@
-from capstone_digital_jukebox.providers.ProviderInterface import ProviderInterface
+from requests.exceptions import RequestException
+from spotipy.exceptions import SpotifyException
+from spotipy.oauth2 import SpotifyOauthError
+from capstone_digital_jukebox.providers.ProviderInterface import ProviderInterface, MusicUnavailableError
 from capstone_digital_jukebox.models.Song import Song
 from capstone_digital_jukebox.spotify import song_catalog
+from capstone_digital_jukebox.spotify.client import SpotifyNotConnectedError
 
 
 def _to_song(found: dict) -> Song:
@@ -8,6 +12,16 @@ def _to_song(found: dict) -> Song:
                 duration_seconds=found["duration_ms"] // 1000, is_explicit=found["explicit_flag"],
                 album=found["album"], album_art_url=found["album_art_url"],
                 primary_artist_id=found["primary_artist_id"])
+
+
+def _ask(call, *args):
+    """Call Spotify, turning anything that went wrong into MusicUnavailableError"""
+    try:
+        return call(*args)
+    except SpotifyNotConnectedError as error:
+        raise MusicUnavailableError("The venue hasn't connected Spotify yet") from error
+    except (SpotifyException, SpotifyOauthError, RequestException) as error:
+        raise MusicUnavailableError("Music search isn't available right now, try again in a minute") from error
 
 
 class SpotifyProvider(ProviderInterface):
@@ -26,7 +40,7 @@ class SpotifyProvider(ProviderInterface):
     def search(self, query: str) -> list[Song]:
         songs = []
         seen = set()
-        for found in song_catalog.search(query):
+        for found in _ask(song_catalog.search, query):
             key = (found["title"].lower(), found["artist"].lower())
             if key in seen:  # same song on another album or a remaster
                 continue
@@ -36,7 +50,7 @@ class SpotifyProvider(ProviderInterface):
 
     def get_song(self, song_id: str) -> Song | None:
         if song_id not in self.songs:
-            found = song_catalog.get_track(song_id)
+            found = _ask(song_catalog.get_track, song_id)
             if found is None:
                 return None
             self._remember(found)
@@ -47,5 +61,5 @@ class SpotifyProvider(ProviderInterface):
         for genre in genres:
             key = (song.song_id, genre)
             if key not in self.genre_checks:
-                self.genre_checks[key] = song_catalog.has_genre(song.title, artist, genre)
+                self.genre_checks[key] = _ask(song_catalog.has_genre, song.title, artist, genre)
         return [genre for genre in genres if self.genre_checks[(song.song_id, genre)]]
