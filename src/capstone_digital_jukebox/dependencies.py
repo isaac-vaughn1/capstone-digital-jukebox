@@ -18,6 +18,8 @@ from capstone_digital_jukebox.repositories.SqlitePatronRepository import SqliteP
 from capstone_digital_jukebox.services.PatronService import PatronService
 from capstone_digital_jukebox.repositories.SqliteBanRepository import SqliteBanRepository
 from capstone_digital_jukebox.services.BanService import BanService
+from capstone_digital_jukebox.repositories.SqliteSettingsRepository import SqliteSettingsRepository
+from capstone_digital_jukebox.services.SettingsService import SettingsService
 
 music_provider = FakeProvider()
 
@@ -42,6 +44,9 @@ def get_patron_service(db = Depends(get_db)) -> PatronService:
 
 def get_ban_service(db = Depends(get_db)) -> BanService:
     return BanService(SqliteBanRepository(db), SqlitePatronRepository(db), SqliteSessionRepository(db))
+
+def get_settings_service(db = Depends(get_db)) -> SettingsService:
+    return SettingsService(SqliteSettingsRepository(db))
 
 
 bearer = HTTPBearer(auto_error=False)
