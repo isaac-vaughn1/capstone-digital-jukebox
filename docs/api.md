@@ -51,6 +51,8 @@ Viewing a session and searching songs don't need a login (guests). Adding to the
 | `POST /sessions/{session_id}/patrons/{patron_id}/ban` | Ban a patron (owner) |
 | `GET /venues/{venue_id}/bans` | List a venue's current bans (owner) |
 | `DELETE /venues/{venue_id}/bans/{ban_id}` | Lift a ban (owner) |
+| `GET /venues/{venue_id}/settings` | Get a venue's settings (owner) |
+| `PATCH /venues/{venue_id}/settings` | Change a venue's settings (owner) |
 
 ## Errors
 
@@ -281,6 +283,65 @@ Leave `minutes` out to ban them for good.
 | 401 / 403 | Not logged in / not this venue's owner | See Logging in |
 | 404 | No active ban with this ID at this venue (including one that was already lifted or expired) | `{ "detail": "Ban not found" }` |
 
+## Venue settings
+
+Each venue has one set of settings, created with the venue. They decide which patron requests get accepted (see Add a song to the queue).
+
+### Settings object
+
+```json
+{
+  "paid_mode": false,
+  "song_price_cents": 0,
+  "queue_limit": 50,
+  "explicit_allowed": true,
+  "repeat_cooldown_minutes": 60,
+  "allow_untagged_songs": true,
+  "ambient_playlist_id": null,
+  "allowed_genres": []
+}
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `paid_mode` | boolean | Patrons pay to request songs. Saved, but not enforced until payments are added |
+| `song_price_cents` | integer | Price per request in cents (150 = $1.50). Saved, but not used yet |
+| `queue_limit` | integer | Most songs that can be waiting or playing at once |
+| `explicit_allowed` | boolean | `false` rejects explicit songs |
+| `repeat_cooldown_minutes` | integer | How long after a song plays before it can be requested again. 0 = no cooldown |
+| `allow_untagged_songs` | boolean | Whether songs with no genre are allowed when `allowed_genres` isn't empty |
+| `ambient_playlist_id` | integer or null | Read-only for now. Set with ambient music later |
+| `allowed_genres` | list of strings | Lowercase genre names. `[]` = every genre is allowed |
+
+### Get settings
+
+`GET /venues/{venue_id}/settings`. Needs the venue's owner (or an admin) logged in.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Settings returned | Settings object |
+| 401 / 403 | Not logged in / not this venue's owner | See Logging in |
+| 404 | No venue has this ID | `{ "detail": "Venue not found" }` |
+
+### Change settings
+
+`PATCH /venues/{venue_id}/settings`. Needs the venue's owner (or an admin) logged in.
+
+Send only the fields you're changing:
+
+```json
+{ "explicit_allowed": false, "queue_limit": 20, "allowed_genres": ["rock", "pop"] }
+```
+
+`allowed_genres` replaces the whole list, and genres are saved lowercase. Send `[]` to allow every genre. `ambient_playlist_id` can't be changed here yet.
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Settings saved | The full settings object after the change |
+| 401 / 403 | Not logged in / not this venue's owner | See Logging in |
+| 404 | No venue has this ID | `{ "detail": "Venue not found" }` |
+| 422 | `queue_limit` is less than 1, or `song_price_cents` or `repeat_cooldown_minutes` is negative | Validation error, as shown under Errors |
+
 ## Songs
 
 ### Song object
@@ -398,7 +459,20 @@ Use a `song_id` from `GET /songs?q=...`. `client_token` is the one from `POST /j
 | 404 | No session has this ID | `{ "detail": "Session not found" }` |
 | 404 | No song has this ID | `{ "detail": "Song not found" }` |
 | 409 | The session has ended | `{ "detail": "Session has already ended" }` |
+| 409 | The request breaks one of the venue's rules (see below) | `{ "detail": "<which rule>" }` |
 | 422 | The body is missing or has no `song_id`, or `session_id` is not an integer | Validation error, as shown under Errors |
+
+Patron requests are checked against the venue's settings (see Venue settings). If one fails, the `detail` says which:
+
+| Rule | `detail` |
+|---|---|
+| Explicit songs are off and the song is explicit | `This venue doesn't allow explicit songs` |
+| The song's genre isn't in `allowed_genres` (or it has no genre and `allow_untagged_songs` is off) | `This venue doesn't allow that genre` |
+| The song is already waiting or playing | `That song is already in the queue` |
+| The queue has `queue_limit` songs in it | `The queue is full, try again after a few songs play` |
+| The song played within `repeat_cooldown_minutes` | `That song played recently, it can be requested again after 60 minutes` (uses the venue's number) |
+
+The venue's owner (or an admin) adding a song without a `client_token` skips these rules.
 
 ### View a session's queue
 
