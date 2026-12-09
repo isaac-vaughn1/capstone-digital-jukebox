@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from capstone_digital_jukebox.dependencies import get_queue_service, require_session_manager, is_session_manager
 from capstone_digital_jukebox.services.QueueService import QueueService
 from capstone_digital_jukebox.schemas.QueueSchema import AddSongRequest, QueueItemResponse, MoveItemRequest
@@ -40,6 +40,16 @@ async def get_queue(session_id: int, queue_service: QueueService = Depends(get_q
         return queue_items
     except SessionNotFoundError:
         raise HTTPException(status_code=404, detail="Session not found")
+
+@queue_router.get("/sessions/{session_id}/my-requests", response_model=list[QueueItemResponse])
+async def my_requests(session_id: int, client_token: str = Query(min_length=8, max_length=64),
+                      queue_service: QueueService = Depends(get_queue_service)):
+    try:
+        return queue_service.list_my_requests(session_id, client_token)
+    except SessionNotFoundError:
+        raise HTTPException(status_code=404, detail="Session not found")
+    except PatronNotFoundError:
+        raise HTTPException(status_code=403, detail="Join the session to see your requests")
 
 @queue_router.delete("/sessions/{session_id}/queue/{item_id}", response_model=QueueItemResponse,
                      dependencies=[Depends(require_session_manager)])
