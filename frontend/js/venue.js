@@ -218,7 +218,7 @@ function loadQueue() {
             var row = document.createElement("tr");
             row.setAttribute("data-item-id", item.item_id);
 
-            // Paid? doesn't come back from the queue endpoint yet (payments)
+            // no payments back end yet, so every song shows as not paid
             var isFirst = (i === 0);
             var isLast = (i === items.length - 1);
 
@@ -227,7 +227,7 @@ function loadQueue() {
                 "<td>" + escapeHtml(item.song.title) + "</td>" +
                 "<td>" + escapeHtml(item.song.artist) + "</td>" +
                 "<td>" + escapeHtml(item.requested_by || "-") + "</td>" +
-                "<td><i>?</i></td>" +
+                "<td>No</td>" +
                 "<td>" +
                 // this song is at position i + 1, so up = i and down = i + 2
                 "<button type=\"button\" class=\"small-button\" onclick=\"moveItem(" + item.item_id + ", " + i + ")\"" +
